@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alien planet platformer</title>
+<meta name="claude:search" content="A side-scrolling platformer sandbox set on an alien planet at dusk. The player runs with the arrow keys and jumps up to three times in a row with the space bar across rocky ground, gaps and floating slabs, with layered mountains and stars behind. The eight planets of the solar system, Mercury to Neptune, rise and set in turn as the player travels right, and the colours of the sky and hills change with them, while the sun shrinks into the distance. A parked lander can be boarded and flown like a lunar lander game, and it explodes in a hard crash, which resets the level. It has sound effects and slow ambient space music with a different score for each planet, with buttons to turn off the music or all sound. Each jump plays a note in the key of the music, set by where the player jumps, and holding the key sustains it. Coloured stars fall onto platforms, and catching one changes the instrument and the character's colour. No score or enemies. Also known as a side scroller, jump game or parallax animation.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#12232e;color:#fdf1e4;color-scheme:dark;overflow:hidden;font:600 16px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+.hint{position:fixed;left:16px;right:16px;top:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:8px 24px;pointer-events:none;transition:opacity .8s}
+.hint.off{opacity:0}
+#status{padding:2px 12px;border-radius:6px;background:#7fe0d2;color:#12232e}
+#status.fast{background:#ff9a78}
+kbd{display:inline-block;min-width:30px;padding:2px 8px;margin-right:4px;border-radius:6px;background:#fdf1e4;color:#3a1826;font:inherit;text-align:center;box-shadow:0 3px 0 #b9857a}
+#pad{display:none;position:fixed;left:16px;right:16px;bottom:20px;justify-content:space-between;pointer-events:none}
+#pad div{display:flex;gap:10px}
+#pad button{width:60px;height:60px;border:0;border-radius:50%;background:#fdf1e4d9;color:#3a1826;font:inherit;font-size:22px;pointer-events:auto;touch-action:none}
+#pad #tx{font-size:16px}#pad #tx[hidden]{display:none}
+#pad #tj{width:84px;font-size:16px;border-radius:30px}
+#place{position:fixed;left:16px;bottom:16px;font-size:20px;line-height:1.2;pointer-events:none}
+#place p{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:16px}
+#place svg{width:18px;height:18px}
+#place div{display:flex;align-items:center;gap:7px;height:20px;margin-top:4px}
+#place i{width:9px;height:9px;border-radius:50%;opacity:.45}
+#place i.here{width:16px;height:16px;opacity:1}
+.snd{position:fixed;right:16px;bottom:16px;width:44px;height:44px;padding:10px;border:0;border-radius:50%;background:#fdf1e4;color:#3a1826;cursor:pointer}
+#tune{right:70px}
+.snd:focus-visible{outline:3px solid #7fe0d2;outline-offset:2px}
+.snd svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.snd[aria-pressed=true] .on,.snd[aria-pressed=false] .off{display:none}
+@media (pointer:coarse){.snd,#place{top:16px;bottom:auto}.hint{top:76px}#pad{display:flex}#hint,.hint .k{display:none}}
+@media (prefers-reduced-motion:reduce){.hint{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" role="img" aria-label="Side-scrolling space level that passes the eight planets from Mercury to Neptune. Move with the arrow keys, jump with space, and press it again in the air to double and triple jump. Jump into the ship to fly it: left and right rotate, up fires the engine, E gets out."></canvas>
+<div id="hint" class="hint">
+  <span><kbd>←</kbd><kbd>→</kbd>Move</span>
+  <span><kbd>Space</kbd>Jump, up to three times. Hold for a long note</span>
+  <span><kbd>↓</kbd>Drop through a platform</span>
+  <span>Jump into the ship to fly it</span>
+  <span>Touch a fallen star for a new sound</span>
+</div>
+<div id="fly" class="hint off">
+  <span class="k"><kbd>&larr;</kbd><kbd>&rarr;</kbd>Rotate</span>
+  <span class="k"><kbd>&uarr;</kbd>or <kbd>Space</kbd>Engine</span>
+  <span class="k"><kbd>E</kbd>Get out</span>
+  <span id="status">Landed</span>
+</div>
+<div id="place"><p><svg id="instrumentstar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.1.8-5.300 4.800 1.500 7L12 17.700 5.700 21.200l1.500-7L1.900 9.400 9 8.600z" fill="currentColor"/></svg><span id="instrument">Synth</span></p><span id="placename">Mercury</span><div id="dots" aria-hidden="true"></div></div>
+<button id="tune" class="snd" aria-pressed="false" aria-label="Turn music off" title="Music (N)"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><ellipse cx="6.5" cy="18" rx="2.5" ry="2" fill="currentColor"/><ellipse cx="16.5" cy="16" rx="2.5" ry="2" fill="currentColor"/><path class="off" d="M3 3l18 18"/></svg></button>
+<button id="mute" class="snd" aria-pressed="false" aria-label="Mute all sound" title="Mute all (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
+<div id="pad">
+  <div><button data-k="left" aria-label="Move left">←</button><button data-k="right" aria-label="Move right">→</button></div>
+  <div><button data-k="exit" id="tx" hidden>Exit</button><button data-k="down" aria-label="Drop down">↓</button><button data-k="jump" id="tj">Jump</button></div>
+</div>
+
+<script>
+/* ============================================================
+   CHARACTER: this is the only part to edit when the art arrives.
+   Put the sprite sheet beside this file and set src, for example
+   src: 'player.png'. While src is null, the square is drawn.
+   ============================================================ */
+const SPRITE = {
+  src: null,
+  frameWidth: 64,       // size of one frame in the sheet, in pixels
+  frameHeight: 64,
+  drawHeight: 72,       // on-screen height; width keeps the frame's proportions
+  footOffset: 0,        // raise or lower the art if the feet miss the ground
+  facesRight: true,     // false if the art is drawn facing left
+  pixelArt: false,      // true keeps hard pixel edges
+  starTint: true,       // caught stars colour the art; pale art takes the colour best
+  animations: {         // row and first column count from 0
+    idle: { row: 0, start: 0, frames: 4, fps: 6,  loop: true  },
+    run:  { row: 1, start: 0, frames: 8, fps: 14, loop: true  },
+    jump: { row: 2, start: 0, frames: 2, fps: 10, loop: false },
+    fall: { row: 3, start: 0, frames: 2, fps: 10, loop: false }
+  }
+};
+
+/* Movement feel. Distances in px, speeds in px per second. */
+const MOVE = {
+  width: 44, height: 48,          // collision box
+  speed: 380, accel: 2800, airAccel: 1900, friction: 3200,
+  gravity: 2200, jump: 860, maxFall: 1100, fastFall: 1.6,
+  airJumps: 2, airJump: 760,      // extra jumps before landing (2 makes a triple jump, 0 turns them off), and their power
+  coyote: 0.09, buffer: 0.12      // forgiveness for late and early jump presses
+};
+
+/* How the ship flies. Angles in radians. */
+const FLIGHT = {
+  gravity: 320, thrust: 780, topSpeed: 480,
+  turn: 8, turnSpeed: 2.4, turnDrag: 3,
+  crashSpeed: 260,                // hitting anything faster than this destroys the ship
+  ceiling: 1100,                  // how high it can climb
+  resetWhenEmpty: true            // false: if an abandoned ship crashes, only the ship resets
+};
+
+/* ---------- Helpers ---------- */
+const canvas = document.getElementById('game'), ctx = canvas.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const approach = (v, to, by) => v < to ? Math.min(v + by, to) : Math.max(v - by, to);
+function hash(n, seed = 0) {      // repeatable random number, 0 to 1
+  let h = Math.imul(n | 0, 374761393) ^ Math.imul(seed + 1, 668265263);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function noise(x, seed, smooth) {
+  const i = Math.floor(x); let t = x - i;
+  if (smooth) t = t * t * (3 - 2 * t);
+  return lerp(hash(i, seed), hash(i + 1, seed), t);
+}
+
+/* ---------- World: endless, built one section at a time ---------- */
+const SECTION = 1100, sections = new Map();
+function section(i) {
+  if (sections.has(i)) return sections.get(i);
+  let n = 0; const r = () => hash(i, 100 + n++);
+  const x = i * SECTION, y = i === 0 ? 0 : -40 * Math.floor(r() * 3);
+  const ground = { x, y, w: SECTION - lerp(120, 200, r()), solid: true };
+  const platforms = [];
+  let px = x + (i === 0 ? 430 : lerp(130, 240, r())), py = y - lerp(95, 130, r());
+  const end = x + SECTION - 20;
+  for (let k = 0; k < 4; k++) {
+    const pick = r(), size = r();             // small, medium or large
+    let w = pick < .3 ? lerp(76, 104, size) : pick < .75 ? lerp(130, 220, size) : lerp(270, 360, size);
+    if (px + w > end) w = 90;
+    if (px + w > end) break;
+    platforms.push({ x: px, y: py, w, seed: i * 7 + k });
+    px += w + lerp(60, 120, r());
+    py = clamp(py - lerp(-50, 100, r()), y - 330, y - 95);
+  }
+  // Some sections have a high platform, within a triple jump of one below it
+  if (r() < .6) {
+    const from = platforms[Math.floor(r() * platforms.length)], w = r() < .5 ? lerp(80, 110, r()) : lerp(130, 200, r());
+    const hx = clamp(from.x + from.w / 2 - w / 2 + lerp(-150, 150, r()), x + 20, end - w), hy = from.y - lerp(200, 320, r());
+    if (platforms.every(b => hx > b.x + b.w + 20 || hx + w < b.x - 20 || Math.abs(hy - b.y) > 110)) platforms.push({ x: hx, y: hy, w, seed: i * 7 + 5, high: true });
+  }
+  const props = [];
+  for (let k = 0; k < 7; k++) {
+    const wx = x + 50 + (k + r() * .7) * (ground.w - 100) / 7;
+    if (i === 0 && wx < 330) continue;      // leave room for the ship
+    props.push({ x: wx, kind: Math.floor(r() * 4), s: lerp(.7, 1.3, r()), flip: r() < .5 ? -1 : 1 });
+  }
+  const s = { i, ground, platforms, props };
+  sections.set(i, s);
+  return s;
+}
+function sectionsBetween(a, b) {
+  const out = [];
+  for (let i = Math.floor(a / SECTION); i <= Math.floor(b / SECTION); i++) out.push(section(i));
+  return out;
+}
+
+/* ---------- Sound: made in code, so there are no audio files ---------- */
+const VOLUME = 0.5;                // overall loudness, 0 to 1
+let audio = null, master, hiss, engine, muted = false, lastClang = -1;
+try { muted = localStorage.getItem('muted') === '1'; } catch {}
+function setupAudio(context) {
+  audio = context;
+  const limiter = audio.createDynamicsCompressor();      // only holds back the loudest moments
+  limiter.threshold.value = -9; limiter.knee.value = 6; limiter.attack.value = .002; limiter.release.value = .15; limiter.connect(audio.destination);
+  master = audio.createGain(); master.gain.value = muted ? 0 : VOLUME; master.connect(limiter);
+  hiss = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
+  const data = hiss.getChannelData(0); for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  // The engine runs all the time and is silent until it fires
+  engine = audio.createGain(); engine.gain.value = 0; engine.connect(master);
+  const roar = audio.createBufferSource(), low = audio.createBiquadFilter(), hum = audio.createOscillator(), humGain = audio.createGain();
+  roar.buffer = hiss; roar.loop = true; low.type = 'lowpass'; low.frequency.value = 420; roar.connect(low).connect(engine); roar.start();
+  hum.type = 'sawtooth'; hum.frequency.value = 52; humGain.gain.value = .22; hum.connect(humGain).connect(low); hum.start();
+  setupMusic();
+}
+function shape(node, dur, vol, delay) {      // quick attack, smooth fade
+  const g = audio.createGain(), t = audio.currentTime + delay;
+  g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.exponentialRampToValueAtTime(vol * .02, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + .015);
+  node.connect(g).connect(master);
+  return t;
+}
+function tone(type, from, to, dur, vol, delay = 0) {
+  if (!audio) return;
+  const o = audio.createOscillator(), t = shape(o, dur, vol, delay); o.type = type;
+  o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  o.start(t); o.stop(t + dur + .02);
+}
+function noiseHit(type, from, to, dur, vol, delay = 0) {
+  if (!audio) return;
+  const n = audio.createBufferSource(), f = audio.createBiquadFilter(); n.buffer = hiss; n.loop = true; n.connect(f); f.type = type;
+  const t = shape(f, dur, vol, delay);
+  f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  n.start(t, Math.random()); n.stop(t + dur + .02);
+}
+const sound = {
+  jump(note)   { pluck(note, 1); },
+  airJump(note) { pluck(note, .9); noiseHit('bandpass', 2600, 700, .2, .15); },
+  land(k)  { tone('sine', 130, 48, .14, .35 + .45 * k); noiseHit('lowpass', 900, 200, .1, .25 * k); },
+  step()   { noiseHit('bandpass', 750 + Math.random() * 300, 400, .06, .9); },
+  drop()   { tone('triangle', 420, 210, .12, .55); },
+  fall()   { tone('triangle', 520, 70, .5, .4); },
+  starLand() { tone('sine', 1175, 1175, .5, .12); tone('sine', 1760, 1760, .35, .06, .05); },
+  starCatch() {                    // introduces the new instrument
+    if (!audio) return;
+    [62, 69, 74].forEach((n, i) => { const t = audio.currentTime + i * .11; stopVoice(startVoice(n, .8, INSTRUMENTS[instrument], t), t + .16 + (i === 2 ? .2 : 0)); });
+  },
+  board()  { noiseHit('lowpass', 1400, 200, .16, .4); [330, 440, 660].forEach((f, i) => tone('triangle', f, f, .16, .3, .1 + i * .08)); },
+  exit()   { noiseHit('highpass', 1200, 3500, .28, .3); tone('triangle', 300, 760, .2, .35); },
+  clang(k) {
+    if (!audio || audio.currentTime - lastClang < .12) return;
+    lastClang = audio.currentTime;
+    tone('square', 190, 150, .12, .08 + .12 * k); tone('sine', 95, 45, .2, .3 + .5 * k); noiseHit('lowpass', 700, 150, .15, .3 * k);
+  },
+  explode() {
+    noiseHit('lowpass', 3800, 60, 1.7, 1); tone('sine', 140, 26, 1.1, 1); noiseHit('highpass', 2500, 900, .18, .5);
+    for (const t of [.45, .65, .9, 1.15]) tone('square', 260 + Math.random() * 380, 170, .09, .07, t);      // wreckage
+  },
+  burst()  { noiseHit('lowpass', 2000, 90, .5, .55); },
+  reset()  { [294, 440, 587].forEach((f, i) => tone('triangle', f, f, .22, .28, i * .09)); }
+};
+let engineOn = false;
+function engineSound(on) { if (audio && on !== engineOn) { engineOn = on; engine.gain.setTargetAtTime(on ? .5 : 0, audio.currentTime, on ? .04 : .09); } }
+/* ---------- Music: slow generated chords, with a score for each planet ----------
+   Every score keeps to the notes of D minor, so the jump notes fit all of them. MIDI notes, the bass first; 60 is middle C.
+   seconds: per chord. wave, blur (detune in cents), tone (filter in Hz) and swell (fade-in, seconds) shape the pads.
+   bells: most random notes per chord, up: how far above the chord. arp: steady notes per chord. pulse: low beats per chord.
+   wind: [loudness, Hz]. level balances the scores against each other. */
+const MUSIC = {
+  volume: 0.33,                    // against the sound effects
+  scores: [
+    { planet: 'Mercury',  level: 1, seconds: 9,  wave: 'triangle', blur: 4,  tone: 1100, swell: 2.5, bass: .14, bells: 7, up: 24, arp: 0,  pulse: 0, wind: [.006, 900],     // bare and glinting
+      chords: [[38, 57, 62, 64, 69], [33, 57, 60, 64, 67], [38, 55, 62, 64, 69], [36, 55, 60, 62, 67]] },
+    { planet: 'Venus',    level: 1, seconds: 11, wave: 'sawtooth', blur: 15, tone: 480,  swell: 3.5, bass: .2,  bells: 1, up: 12, arp: 0,  pulse: 0, wind: [.04, 240],      // thick and hazy
+      chords: [[34, 53, 57, 62, 65], [31, 53, 58, 62, 65], [36, 52, 58, 60, 67], [41, 53, 57, 60, 64]] },
+    { planet: 'Earth',    level: 1, seconds: 8,  wave: 'triangle', blur: 6,  tone: 1300, swell: 2,   bass: .18, bells: 2, up: 12, arp: 8,  pulse: 0, wind: [.012, 520],     // warm and gently moving
+      chords: [[41, 57, 60, 64, 67], [36, 55, 60, 64, 67], [38, 57, 60, 65, 69], [34, 58, 62, 65, 69]] },
+    { planet: 'Mars',     level: 1.18, seconds: 10, wave: 'sawtooth', blur: 7,  tone: 430,  swell: 3,   bass: .16, bells: 1, up: 12, arp: 0,  pulse: 8, wind: [.05, 640],      // a lonely heartbeat in the wind
+      chords: [[38, 50, 57, 60, 65], [34, 50, 58, 62, 65], [31, 50, 55, 58, 65], [33, 52, 57, 60, 64]] },
+    { planet: 'Jupiter',  level: .82, seconds: 10, wave: 'sawtooth', blur: 10, tone: 720,  swell: 2.5, bass: .3,  bells: 1, up: 12, arp: 0,  pulse: 4, wind: [.015, 160],     // vast and grand
+      chords: [[34, 46, 53, 62, 65], [41, 48, 57, 60, 65], [31, 46, 55, 62, 65], [36, 48, 55, 64, 67]] },
+    { planet: 'Saturn',   level: 1, seconds: 10, wave: 'sawtooth', blur: 6,  tone: 650,  swell: 3,   bass: .18, bells: 2, up: 24, arp: 16, pulse: 0, wind: [.01, 480],      // circling like the rings
+      chords: [[38, 57, 60, 64, 65], [34, 57, 60, 62, 65], [41, 57, 60, 64, 67], [43, 58, 62, 65, 69]] },
+    { planet: 'Uranus',   level: 1, seconds: 12, wave: 'sine',     blur: 20, tone: 2200, swell: 3,   bass: .1,  bells: 4, up: 24, arp: 0,  pulse: 0, wind: [.02, 1100],     // pale and off balance
+      chords: [[34, 60, 64, 69, 74], [36, 62, 64, 67, 74], [41, 60, 64, 67, 76], [43, 58, 65, 69, 72]] },
+    { planet: 'Neptune',  level: .88, seconds: 14, wave: 'sawtooth', blur: 9,  tone: 360,  swell: 4,   bass: .26, bells: 3, up: 12, arp: 0,  pulse: 0, wind: [.045, 330],     // deep, cold and far from home
+      chords: [[38, 53, 57, 64, 69], [33, 52, 57, 60, 67], [34, 53, 57, 60, 64], [31, 50, 58, 62, 69]] }
+  ]
+};
+/* Jumps play notes. Every spot has its own: higher up is higher in the scale, and the
+   note also changes along the ground, so a melody can be played by choosing where to jump. */
+const MELODY = {
+  scale: [57, 60, 62, 65, 67],     // A C D F G: D minor pentatonic, the key of the music
+  octaves: 3,
+  rise: 55,                        // px of height per step up the scale
+  stretch: 160,                    // px of ground per note
+  pattern: [0, 2, 1, 3, 1],        // steps added along the ground, repeating
+  airJump: 1                       // extra steps for each jump made in the air
+};
+function noteAt(x, feet, extra = 0) {
+  const { scale, pattern } = MELODY, n = pattern.length;
+  const along = pattern[((Math.floor(x / MELODY.stretch) % n) + n) % n];
+  const i = clamp(Math.round(-feet / MELODY.rise) + along + extra, 0, scale.length * MELODY.octaves - 1);
+  return scale[i % scale.length] + 12 * Math.floor(i / scale.length);
+}
+/* One instrument per star colour. parts: [wave, multiple of the note's frequency, loudness, detune in cents].
+   sustain is the loudness while held, against the start. filter: [from Hz, to Hz, seconds]. */
+const INSTRUMENTS = [
+  { name: 'Synth',    color: '#7fe0d2', level: 1, attack: .006, decay: .2, sustain: .5, release: .13, parts: [['triangle', 1, .42, 0], ['sine', 2, .1, 0]] },
+  { name: 'Bells',    color: '#ffd95e', level: 1, attack: .003, decay: .45, sustain: .3, release: .4, parts: [['sine', 1, .34, 0], ['sine', 2, .12, 3], ['sine', 3, .1, -4], ['sine', 5.4, .05, 0]] },
+  { name: 'Brass',    color: '#ff6b57', level: 1.15, attack: .035, decay: .2, sustain: .8, release: .09, filter: [450, 2600, .07], parts: [['sawtooth', 1, .2, 0], ['sawtooth', 1, .14, 7]] },
+  { name: 'Flute',    color: '#8be36b', level: .55, attack: .045, decay: .3, sustain: .85, release: .1, breath: .3, parts: [['sine', 1, .4, 0], ['sine', 2, .06, 0], ['triangle', 3, .02, 0]] },
+  { name: 'Strings',  color: '#6fb4ff', level: 1.4, attack: .07, decay: .3, sustain: .9, release: .28, filter: [1500, 2400, .4], parts: [['sawtooth', 1, .12, -9], ['sawtooth', 1, .12, 1], ['sawtooth', 1, .12, 10]] },
+  { name: 'Organ',    color: '#b88cff', level: .58, attack: .012, decay: .2, sustain: .95, release: .06, parts: [['sine', .5, .14, 0], ['sine', 1, .22, 0], ['sine', 2, .14, 0], ['sine', 3, .09, 0], ['sine', 4, .06, 0]] },
+  { name: 'Chiptune', color: '#ff8fd0', level: 1.1, attack: .002, decay: .1, sustain: .65, release: .03, parts: [['square', 1, .16, 0]] }
+];
+let starColor = null;                  // colour of the last star caught, or null for the character's own
+let instrument = 0, voice = null;      // the instrument in use, and the note being held
+const instrumentName = document.getElementById('instrument'), instrumentStar = document.getElementById('instrumentstar');
+function setInstrument(i) {
+  instrument = i; instrumentName.textContent = INSTRUMENTS[i].name; instrumentStar.style.color = INSTRUMENTS[i].color;
+}
+setInstrument(0);
+function startVoice(note, vol, inst, t) {
+  const gain = v => { const g = audio.createGain(); g.gain.value = v; return g; };
+  const body = gain(0), gate = gain(1), wobble = audio.createOscillator(), depth = gain(0), top = vol * inst.level;
+  body.gain.setValueAtTime(0, t); body.gain.linearRampToValueAtTime(top, t + inst.attack);
+  body.gain.setTargetAtTime(top * inst.sustain, t + inst.attack + .03, inst.decay);
+  wobble.frequency.value = 5.2; depth.gain.setValueAtTime(0, t + .35); depth.gain.linearRampToValueAtTime(8, t + 1); wobble.connect(depth);
+  const sources = [wobble]; let into = body;
+  if (inst.filter) {
+    into = audio.createBiquadFilter(); into.type = 'lowpass'; into.Q.value = 1;
+    into.frequency.setValueAtTime(inst.filter[0], t); into.frequency.exponentialRampToValueAtTime(inst.filter[1], t + inst.filter[2]); into.connect(body);
+  }
+  for (const [type, times, v, cents] of inst.parts) {
+    const o = audio.createOscillator(); o.type = type; o.frequency.value = pitch(note) * times; o.detune.value = cents;
+    depth.connect(o.detune); o.connect(gain(v)).connect(into); sources.push(o);
+  }
+  if (inst.breath) {
+    const air = audio.createBufferSource(), band = audio.createBiquadFilter(); air.buffer = hiss; air.loop = true;
+    band.type = 'bandpass'; band.frequency.value = pitch(note) * 2; band.Q.value = 3; air.connect(band).connect(gain(inst.breath)).connect(body); sources.push(air);
+  }
+  body.connect(gate).connect(lead);
+  for (const o of sources) o.start(t);
+  return { gate, sources, release: inst.release };
+}
+function stopVoice(v, t) {
+  v.gate.gain.setTargetAtTime(0, t, v.release);
+  for (const o of v.sources) o.stop(t + v.release * 8);
+}
+function pluck(note, vol) {        // rings until releaseNote()
+  if (!audio) return;
+  releaseNote();
+  voice = startVoice(note, vol, INSTRUMENTS[instrument], audio.currentTime);
+}
+function releaseNote() {
+  if (!voice) return;
+  stopVoice(voice, audio.currentTime); voice = null;
+}
+let lead, musicOff = false, music, padFilter, windLevel, windGust, windBand, room, echo;
+let scene = null, wanted = 0, wantedSince = 0, nextChord = 0, flying = false;      // scene: the planet score now playing
+try { musicOff = localStorage.getItem('musicOff') === '1'; } catch {}
+const pitch = n => 440 * 2 ** ((n - 69) / 12);
+function setupMusic() {
+  const gain = v => { const g = audio.createGain(); g.gain.value = v; return g; };
+  music = gain(musicOff ? 0 : MUSIC.volume); music.connect(master);
+  // A large, dark space: decaying noise used as a reverb
+  const size = Math.floor(audio.sampleRate * 4), hall = audio.createBuffer(2, size, audio.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const data = hall.getChannelData(c); let soft = 0;
+    for (let i = 0; i < size; i++) { soft += (Math.random() * 2 - 1 - soft) * .35; data[i] = soft * (1 - i / size) ** 3; }
+  }
+  room = audio.createConvolver(); room.buffer = hall; room.connect(gain(.8)).connect(music);
+  // Pads share one filter that drifts open and shut
+  padFilter = audio.createBiquadFilter(); padFilter.type = 'lowpass'; padFilter.Q.value = .8;
+  const drift = audio.createOscillator(), depth = gain(700); drift.frequency.value = .043; drift.connect(depth).connect(padFilter.detune); drift.start();
+  padFilter.connect(gain(.6)).connect(music); padFilter.connect(room);
+  // Bells repeat into the distance
+  echo = gain(1); const wait = audio.createDelay(2), again = gain(.45);
+  wait.delayTime.value = .625; echo.connect(wait); wait.connect(again).connect(wait); echo.connect(music); wait.connect(room); echo.connect(room);
+  // Jump notes: heard directly, with a trace of the same echo
+  lead = gain(1); lead.connect(master); lead.connect(gain(.5)).connect(echo);
+  // Thin wind that comes and goes
+  const wind = audio.createBufferSource(), gust = audio.createOscillator();
+  windBand = audio.createBiquadFilter(); windLevel = gain(0); windGust = gain(0);
+  wind.buffer = hiss; wind.loop = true; wind.playbackRate.value = .37; windBand.type = 'bandpass'; windBand.Q.value = 1.6;
+  gust.frequency.value = .07; gust.connect(windGust).connect(windLevel.gain); wind.connect(windBand).connect(windLevel).connect(room); wind.start(); gust.start();
+  scene = null; flying = false;
+}
+function musicNote(type, note, cents, t, attack, hold, fade, vol, to) {
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = pitch(note); o.detune.value = cents;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack);
+  g.gain.setTargetAtTime(0, t + attack + hold, fade);
+  o.connect(g).connect(to); o.start(t); o.stop(t + attack + hold + fade * 7);
+  scene.notes.push(o); o.onended = () => g.disconnect();
+}
+function startScene(index) {         // fades the last planet's score out while the new one comes in
+  const now = audio.currentTime, score = MUSIC.scores[index], first = !scene;
+  if (scene) {
+    for (const g of [scene.pads, scene.bells, scene.low]) g.gain.setTargetAtTime(0, now, 1);
+    for (const o of scene.notes) o.stop(now + 6);
+  }
+  const bus = to => { const g = audio.createGain(); g.gain.value = score.level; g.connect(to); return g; };
+  scene = { index, score, count: 0, since: now, notes: [], pads: bus(padFilter), bells: bus(echo), low: bus(music) };
+  const glide = (param, v) => first ? param.setValueAtTime(v, now) : param.setTargetAtTime(v, now, 1.2);
+  glide(padFilter.frequency, score.tone * (flying ? 2.1 : 1));
+  glide(windLevel.gain, score.wind[0]); glide(windGust.gain, score.wind[0] * .65); glide(windBand.frequency, score.wind[1]);
+  nextChord = now + .1;
+}
+function playChord(t) {
+  const p = scene.score, len = p.seconds, opening = scene.count === 0, [bass, ...notes] = p.chords[scene.count++ % p.chords.length];
+  const swell = opening ? Math.min(p.swell, 1.6) : p.swell;      // a new planet makes itself heard sooner
+  if (scene.notes.length > 200) scene.notes = scene.notes.slice(-120);
+  musicNote('sine', bass, 0, t, swell * .7, len - swell * .7 - 1, 1.2, p.bass, scene.low);
+  musicNote('triangle', bass + 12, 4, t, swell, len - swell - 1, 1.2, .07, scene.pads);
+  const soft = p.wave === 'sawtooth' ? .045 : .075;
+  notes.forEach((n, i) => { for (const side of [-1, 1]) musicNote(p.wave, n, side * p.blur, t + i * .2, swell, len - swell - 1, 1.4, soft, scene.pads); });
+  const beat = len / 16;
+  for (let i = 0; i < p.bells; i++) {
+    if (i && Math.random() < .25) continue;       // leave some silence
+    const at = t + beat + (i * 14 / p.bells + Math.floor(Math.random() * 2)) * beat;
+    const n = notes[Math.floor(Math.random() * notes.length)] + p.up - (Math.random() < .3 ? 12 : 0), v = .05 + Math.random() * .04;
+    musicNote('sine', n, 0, at, .008, 0, .5, v, scene.bells); musicNote('sine', n + 12, 3, at, .005, 0, .18, v * .35, scene.bells);
+  }
+  for (let i = 0; i < p.arp; i++) {               // up and back down the chord
+    const k = i % 6, n = notes[k < 4 ? k : 6 - k] + 12;
+    musicNote('triangle', n, 0, t + .4 + i * len / p.arp, .015, .05, .22, .045, scene.bells);
+  }
+  for (let i = 0; i < p.pulse; i++) {
+    const at = t + .2 + i * len / p.pulse;
+    musicNote('sine', bass + 12, 0, at, .02, .05, .16, .2, scene.low); musicNote('triangle', bass + 24, 0, at, .02, .02, .1, .04, scene.low);
+  }
+}
+function musicTick() {
+  if (!audio || musicOff) return;
+  const now = audio.currentTime, here = Math.max(0, shown);      // the planet in the sky
+  if (here !== wanted) { wanted = here; wantedSince = now; }
+  // A moment's wait stops the music flickering when someone walks back and forth over a border
+  if (!scene || (wanted !== scene.index && now - wantedSince > .5 && now - scene.since > 3)) startScene(wanted);
+  if (nextChord < now + .5) { nextChord = Math.max(nextChord, now + .05); playChord(nextChord); nextChord += scene.score.seconds; }
+  if (flying !== ship.piloted) {                  // the sound opens up in flight
+    flying = ship.piloted; padFilter.frequency.setTargetAtTime(scene.score.tone * (flying ? 2.1 : 1), now, 1.5);
+  }
+}
+// Browsers only allow sound after a key press, click or tap
+function wakeAudio(e) {
+  if (!e.isTrusted) return;
+  if (!audio) { try { setupAudio(new AudioContext()); } catch { return; } }
+  if (audio.state !== 'running') audio.resume().catch(() => {});
+}
+for (const type of ['keydown', 'pointerdown', 'pointerup']) addEventListener(type, wakeAudio, true);
+document.addEventListener('visibilitychange', () => { if (audio) (document.hidden ? audio.suspend() : audio.resume()).catch(() => {}); });
+const muteButton = document.getElementById('mute');
+function setMuted(m) {
+  muted = m; muteButton.setAttribute('aria-pressed', m);
+  if (audio) master.gain.setTargetAtTime(m ? 0 : VOLUME, audio.currentTime, .015);
+  try { localStorage.setItem('muted', m ? '1' : '0'); } catch {}
+}
+const tuneButton = document.getElementById('tune');
+function setMusicOff(off) {
+  musicOff = off; tuneButton.setAttribute('aria-pressed', off);
+  if (audio) music.gain.setTargetAtTime(off ? 0 : MUSIC.volume, audio.currentTime, .4);
+  try { localStorage.setItem('musicOff', off ? '1' : '0'); } catch {}
+}
+tuneButton.setAttribute('aria-pressed', musicOff);
+tuneButton.addEventListener('click', () => { setMusicOff(!musicOff); canvas.focus(); });
+muteButton.setAttribute('aria-pressed', muted);
+muteButton.addEventListener('click', () => { setMuted(!muted); canvas.focus(); });
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyM') setMuted(!muted);
+  if (e.code === 'KeyN') setMusicOff(!musicOff);
+});
+
+/* ---------- Input ---------- */
+const keys = { left: false, right: false, down: false, jump: false };
+const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'jump', Space: 'jump', KeyE: 'exit' };
+const held = new Set();
+function press(k, source) {
+  held.add(source);
+  if (!keys[k]) {
+    if (k === 'exit') exitShip();
+    if (k === 'jump') player.buffer = MOVE.buffer;
+    if (k === 'down' && player.on && !player.on.solid) { sound.drop(); player.dropping = player.on; player.on = null; player.coyote = 0; }
+  }
+  keys[k] = true;
+  document.getElementById('hint').classList.add('off');
+}
+function release(k, source) {
+  held.delete(source);
+  if (k === 'jump' && (held.has('Space') || held.has('ArrowUp'))) return;
+  keys[k] = ship.lock[k] = false;
+  if (k === 'jump' && player.vy < -300) player.vy *= .5;     // short tap, short hop
+}
+addEventListener('keydown', e => {
+  const k = KEYMAP[e.code];
+  if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+  e.preventDefault();
+  if (!e.repeat) press(k, e.code);
+});
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) release(k, e.code); });
+addEventListener('blur', () => { held.clear(); for (const k in keys) keys[k] = false; });
+for (const b of document.querySelectorAll('#pad button')) {
+  const k = b.dataset.k;
+  b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k, 'pad' + k); });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => release(k, 'pad' + k));
+}
+
+/* ---------- Player ---------- */
+const player = {
+  x: 230, y: -MOVE.height, px: 230, py: -MOVE.height, vx: 0, vy: 0, face: 1,
+  on: null, dropping: null, coyote: 0, buffer: 0, airJumps: MOVE.airJumps,
+  sx: 1, sy: 1, anim: 'idle', animTime: 0, safe: { x: 230, y: -MOVE.height }, step: 0
+};
+let veil = 0;                      // fade shown after a fall
+const dust = [];
+function puff(x, y, n, power, color = '#ffc79c', down = 0) {
+  if (calm) return;
+  for (let i = 0; i < n; i++) dust.push({
+    x, y, vx: (Math.random() - .5) * power, vy: down - Math.random() * power * .45, color,
+    r: 3 + Math.random() * 5, t: 0, life: .35 + Math.random() * .3
+  });
+}
+function respawn() {
+  Object.assign(player, { x: player.safe.x, y: player.safe.y, px: player.safe.x, py: player.safe.y, vx: 0, vy: 0, on: null, dropping: null });
+  veil = 1;
+}
+function updatePlayer(dt) {
+  const p = player, w = MOVE.width, h = MOVE.height;
+  p.px = p.x; p.py = p.y;
+  const dir = keys.right - keys.left;
+  if (dir) { p.face = dir; p.vx = approach(p.vx, dir * MOVE.speed, (p.on ? MOVE.accel : MOVE.airAccel) * dt); }
+  else p.vx = approach(p.vx, 0, (p.on ? MOVE.friction : MOVE.airAccel * .6) * dt);
+
+  p.coyote = p.on ? MOVE.coyote : p.coyote - dt;
+  if (p.on) p.airJumps = MOVE.airJumps;
+  p.buffer -= dt;
+  if (p.buffer > 0 && p.coyote > 0) {
+    p.vy = -MOVE.jump * (keys.jump ? 1 : .6);
+    p.buffer = p.coyote = 0; p.on = null;
+    p.sx = .78; p.sy = 1.24;
+    puff(p.x + w / 2, p.y + h, 7, 170); sound.jump(noteAt(p.x + w / 2, p.y + h));
+  } else if (p.buffer > 0 && p.airJumps > 0) {      // double and triple jumps, on a burst of thrust
+    p.vy = -MOVE.airJump * (keys.jump ? 1 : .6);
+    p.buffer = 0; p.airJumps--;
+    const nth = MOVE.airJumps - p.airJumps;
+    p.sx = .72; p.sy = 1.3; p.animTime = 0;         // restarts the jump animation
+    puff(p.x + w / 2, p.y + h, 12, 200, nth > 1 ? '#ffdf94' : '#7fe0d2', 190); sound.airJump(noteAt(p.x + w / 2, p.y + h, nth * MELODY.airJump));
+  }
+  const g = MOVE.gravity * (keys.down && !p.on ? MOVE.fastFall : 1);
+  p.vy = Math.min(p.vy + g * dt, MOVE.maxFall);
+
+  const near = sectionsBetween(p.x - 100, p.x + w + 100);
+  // Sideways, against the cliff walls
+  p.x += p.vx * dt;
+  for (const { ground: b } of near)
+    if (p.x + w > b.x && p.x < b.x + b.w && p.y + h > b.y + .01) {
+      p.x = p.x + w / 2 < b.x + b.w / 2 ? b.x - w : b.x + b.w;
+      p.vx = 0;
+    }
+  // Up and down; surfaces only catch the player from above
+  const feet = p.y + h, was = p.on, speed = p.vy;
+  p.y += p.vy * dt; p.on = null;
+  if (p.vy >= 0) for (const s of near) for (const b of [s.ground, ...s.platforms])
+    if (b !== p.dropping && p.x + w > b.x && p.x < b.x + b.w && feet <= b.y + .01 && p.y + h >= b.y) {
+      p.y = b.y - h; p.vy = 0; p.on = b;
+    }
+  if (p.dropping && p.y > p.dropping.y) p.dropping = null;
+  if (p.on && !was && speed > 200) {
+    const k = clamp(speed / 1000, .2, 1);
+    p.sx = 1 + .32 * k; p.sy = 1 - .32 * k;
+    puff(p.x + w / 2, p.y + h, Math.round(4 + 8 * k), 240 * k); sound.land(k);
+  }
+  if (p.on && p.on.solid)
+    p.safe = { x: clamp(p.x, p.on.x + 50, p.on.x + p.on.w - 50 - w), y: p.on.y - h };
+  if (p.y > 700) { sound.fall(); respawn(); }
+
+  // Squash settles back; holding down on the ground crouches
+  const crouch = p.on && keys.down ? .72 : 1, ease = 1 - Math.exp(-14 * dt);
+  p.sy = lerp(p.sy, crouch, ease); p.sx = lerp(p.sx, 2 - crouch - (crouch < 1 ? .1 : 0), ease);
+
+  const anim = !p.on && p.coyote <= 0 ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 25 ? 'run' : 'idle';
+  if (anim !== p.anim) { p.anim = anim; p.animTime = 0; } else p.animTime += dt;
+  if (anim === 'run' && (p.step += Math.abs(p.vx) * dt) > 95) { p.step = 0; puff(p.x + w / 2 - p.face * 18, p.y + h, 2, 80); sound.step(); }
+}
+function updateEffects(dt) {
+  for (let i = dust.length - 1; i >= 0; i--) {
+    const d = dust[i]; d.t += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= .97;
+    if (d.t > d.life) dust.splice(i, 1);
+  }
+  veil = Math.max(0, veil - dt * 2.2);
+  const to = rgb(starColor || OWN_COLOR);
+  bodyColor = bodyColor.map((v, i) => lerp(v, to[i], 1 - Math.exp(-12 * dt)));
+}
+
+/* ---------- Falling stars: touch one to change the sound of the jump notes ---------- */
+const STARS = { every: [3, 5.5], fall: 1.4, stay: 25, most: 5 };      // seconds between stars, falling and resting; most at once
+let drops = [], nextDrop = 1.5;
+function sparks(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = i / n * 6.3 + Math.random() * .4, v = 90 + Math.random() * 130;
+    dust.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, r: 2 + Math.random() * 3, t: 0, life: .35 + Math.random() * .3, color });
+  }
+}
+function dropStar() {
+  const from = player.x - W * .3, to = player.x + W * .8;
+  const free = sectionsBetween(from, to).flatMap(s => s.platforms).filter(b => b.x > from && b.x + b.w < to && !drops.some(d => d.b === b));
+  if (!free.length || drops.length >= STARS.most) return;
+  const b = free[Math.floor(Math.random() * free.length)];
+  const kind = (instrument + 1 + Math.floor(Math.random() * (INSTRUMENTS.length - 1))) % INSTRUMENTS.length;      // never the one in use
+  const d = { b, kind, t: 0, landed: false, tx: b.x + b.w * (.3 + Math.random() * .4), ty: b.y - 19, side: Math.random() < .5 ? -1 : 1 };
+  d.x = d.tx + d.side * 520; d.y = d.ty - 820;
+  drops.push(d);
+}
+function updateStars(dt) {
+  if ((nextDrop -= dt) <= 0) { dropStar(); nextDrop = lerp(...STARS.every, Math.random()); }
+  const walking = !ship.piloted && !(crash && crash.aboard);
+  drops = drops.filter(d => {
+    d.t += dt;
+    if (!d.landed) {
+      const left = Math.max(0, 1 - d.t / STARS.fall);
+      d.x = d.tx + d.side * 520 * left; d.y = d.ty - 820 * left;
+      if (!left) { d.landed = true; d.t = 0; sparks(d.x, d.y + 10, INSTRUMENTS[d.kind].color, 10); if (Math.abs(d.x - player.x) < W * .7) sound.starLand(); }
+    }
+    if (walking && Math.abs(player.x + MOVE.width / 2 - d.x) < 40 && Math.abs(player.y + MOVE.height / 2 - d.y) < 42) {
+      setInstrument(d.kind); starColor = INSTRUMENTS[d.kind].color; sparks(d.x, d.y, INSTRUMENTS[d.kind].color, 20); sound.starCatch();
+      return false;
+    }
+    return (!d.landed || d.t < STARS.stay) && Math.abs(d.x - player.x) < 3000;
+  });
+}
+
+/* ---------- Ship ---------- */
+const SHIP_BASE = 70, SHIP_INERTIA = 2200;       // centre to feet; resistance to turning
+const HULL = [[-74, 70], [-40, -18], [-24, -55], [0, -62], [24, -55], [40, -18], [74, 70]];
+const CABIN = [[-40, 32], [-40, -18], [-24, -55], [0, -62], [24, -55], [40, -18], [40, 32]];      // jump into this part to board
+const newShip = () => ({
+  x: 105, y: -SHIP_BASE, a: 0, px: 105, py: -SHIP_BASE, pa: 0, vx: 0, vy: 0, va: 0,
+  piloted: false, firing: false, rest: true, touching: false,
+  lock: {}, out: 0, armed: true
+});
+let ship = newShip(), crash = null;
+const nose = () => [Math.sin(ship.a), -Math.cos(ship.a)];     // the way the ship points
+function hull(shape = HULL) {
+  const c = Math.cos(ship.a), s = Math.sin(ship.a);
+  return shape.map(([x, y]) => [ship.x + x * c - y * s, ship.y + x * s + y * c]);
+}
+// Overlap between the hull and a box: the shortest way out, or null if they are apart
+function overlap(pts, x0, y0, x1, y1) {
+  const box = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], axes = [[1, 0], [0, 1]];
+  let best = null;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    axes.push([(q[1] - p[1]) / l, (p[0] - q[0]) / l]);
+  });
+  for (const [nx, ny] of axes) {
+    const a = pts.map(p => p[0] * nx + p[1] * ny), b = box.map(p => p[0] * nx + p[1] * ny);
+    const forward = Math.max(...b) - Math.min(...a), back = Math.max(...a) - Math.min(...b);
+    if (forward <= 0 || back <= 0) return null;
+    const d = Math.min(forward, back), k = forward < back ? 1 : -1;
+    if (!best || d < best.d) best = { d, nx: nx * k, ny: ny * k };
+  }
+  return best;
+}
+function insideHull(pts, x, y) {
+  return pts.every((p, i) => { const q = pts[(i + 1) % pts.length]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= -.5; });
+}
+function boardShip() {
+  Object.assign(ship, { piloted: true, armed: false, lock: { ...keys } });     // keys held from the jump wait for a fresh press
+  Object.assign(player, { on: null, dropping: null, buffer: 0, vx: 0, vy: 0 });
+  sound.board(); showControls();
+}
+function exitShip() {
+  if (!ship.piloted || crash) return;
+  const dir = keys.right - keys.left || player.face, g = section(Math.floor(ship.x / SECTION)).ground;
+  const x = ship.x - MOVE.width / 2, y = ship.y - 62 - MOVE.height;
+  Object.assign(ship, { piloted: false, firing: false, armed: false, out: 0 });
+  Object.assign(player, {
+    x, y, px: x, py: y, vx: ship.vx + dir * 300, vy: Math.min(ship.vy, 0) - 560, face: dir, on: null, dropping: null,
+    coyote: 0, buffer: 0, airJumps: MOVE.airJumps, sx: .75, sy: 1.25,
+    safe: { x: clamp(x, g.x + 50, g.x + g.w - 50 - MOVE.width), y: g.y - MOVE.height }
+  });
+  sound.exit(); showControls();
+}
+const flyHint = document.getElementById('fly'), statusChip = document.getElementById('status');
+function showControls() {
+  flyHint.classList.toggle('off', !ship.piloted);
+  document.getElementById('tx').hidden = !ship.piloted;
+}
+function updateShip(dt) {
+  const s = ship;
+  s.px = s.x; s.py = s.y; s.pa = s.a;
+  for (const k in s.lock) if (!keys[k]) s.lock[k] = false;
+  const use = k => s.piloted && keys[k] && !s.lock[k];
+  const turn = use('right') - use('left');
+  s.firing = use('jump');
+  if (s.firing) s.rest = false;
+  if (!s.rest) {
+    const upright = Math.abs(s.a) < .3;
+    if (turn && !(s.touching && upright)) s.va = approach(s.va, turn * FLIGHT.turnSpeed, FLIGHT.turn * (s.touching ? 2 : 1) * dt);
+    else s.va *= Math.exp(-FLIGHT.turnDrag * dt);
+    const [nx, ny] = nose();
+    if (s.firing) {
+      s.vx += nx * FLIGHT.thrust * dt; s.vy += ny * FLIGHT.thrust * dt;
+      if (!calm && Math.random() < .5) dust.push({
+        x: s.x - nx * 85, y: s.y - ny * 85, vx: s.vx - nx * 260 + (Math.random() - .5) * 90, vy: s.vy - ny * 260 + (Math.random() - .5) * 90,
+        r: 4 + Math.random() * 5, t: 0, life: .3 + Math.random() * .25, color: '#ffc79c'
+      });
+    }
+    s.vy += FLIGHT.gravity * dt;
+    if (s.y < -FLIGHT.ceiling) { s.vy += (-FLIGHT.ceiling - s.y) * 6 * dt; s.vy *= Math.exp(-3 * dt); }
+    const v = Math.hypot(s.vx, s.vy);
+    if (v > FLIGHT.topSpeed) { s.vx *= FLIGHT.topSpeed / v; s.vy *= FLIGHT.topSpeed / v; }
+    s.x += s.vx * dt; s.y += s.vy * dt; s.a += s.va * dt;
+    if (collideShip(dt) || s.y > 150) return explode();
+  }
+  if (s.piloted) {
+    Object.assign(player, { x: s.x - MOVE.width / 2, y: s.y - MOVE.height / 2 });
+    player.px = player.x; player.py = player.y;
+    if (turn) player.face = turn;
+    const fast = Math.hypot(s.vx, s.vy) > FLIGHT.crashSpeed, text = s.rest ? 'Landed' : fast ? 'Too fast to touch down' : 'Safe speed';
+    if (statusChip.textContent !== text) { statusChip.textContent = text; statusChip.classList.toggle('fast', fast); }
+  } else {
+    s.out += dt;
+    if (player.on || s.out > 1) s.armed = true;
+    if (s.armed && !player.on && player.coyote <= 0 &&
+        overlap(hull(CABIN), player.x + 6, player.y + 6, player.x + MOVE.width - 6, player.y + MOVE.height - 4)) boardShip();
+  }
+}
+// Pushes the ship out of the terrain and lets it tip or settle. True means it hit too hard.
+function collideShip(dt) {
+  const s = ship; s.touching = false; let level = false;
+  for (const { ground, platforms } of sectionsBetween(s.x - 200, s.x + 200)) for (const b of [ground, ...platforms]) {
+    const x1 = b.x + b.w, y1 = b.y + (b.solid ? 2000 : 24), hit = overlap(hull(), b.x, b.y, x1, y1);
+    if (!hit) continue;
+    const { nx, ny, d } = hit;
+    const impact = -(s.vx * nx + s.vy * ny);
+    if (impact > FLIGHT.crashSpeed) return true;
+    if (impact > 25) sound.clang(impact / FLIGHT.crashSpeed);
+    s.x += nx * d; s.y += ny * d; s.touching = true;
+    if (ny < -.9) level = true;
+    const pts = hull();
+    const touch = pts.filter(p => p[0] > b.x - .5 && p[0] < x1 + .5 && p[1] > b.y - .5 && p[1] < y1 + .5)
+      .concat([[b.x, b.y], [x1, b.y], [x1, y1], [b.x, y1]].filter(p => insideHull(pts, ...p)));
+    for (let n = 0; n < 6; n++) for (const [cx, cy] of touch) {
+      const rx = cx - s.x, ry = cy - s.y;
+      const push = (ax, ay, j) => { s.vx += ax * j; s.vy += ay * j; s.va += (rx * ay - ry * ax) * j / SHIP_INERTIA; };
+      const along = (ax, ay) => (s.vx - s.va * ry) * ax + (s.vy + s.va * rx) * ay;
+      const mass = (ax, ay) => 1 / (1 + (rx * ay - ry * ax) ** 2 / SHIP_INERTIA);
+      const j = Math.max(0, -along(nx, ny) * mass(nx, ny)); push(nx, ny, j);
+      const grip = .7 * j; push(-ny, nx, clamp(-along(-ny, nx) * mass(-ny, nx), -grip, grip));
+    }
+  }
+  if (level && !s.firing) {
+    s.vx *= Math.exp(-5 * dt);
+    if (Math.abs(s.a) < .03 && Math.hypot(s.vx, s.vy) < 14 && Math.abs(s.va) < .15) Object.assign(s, { a: 0, vx: 0, vy: 0, va: 0, rest: true });
+  }
+  return false;
+}
+
+/* ---------- Crash ---------- */
+const CRASH_TIME = 2.7;
+function fireball(x, y, n, power) {      // shown even with reduced motion: it explains the reset
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.3, v = power * (.2 + Math.random()), smoke = i % 3 === 0;
+    dust.push({
+      x, y, vx: Math.cos(a) * v * (smoke ? .5 : 1), vy: Math.sin(a) * v * (smoke ? .5 : 1) - (smoke ? 70 : 30),
+      r: (smoke ? 14 : 7) + Math.random() * 14, t: 0, life: (smoke ? .9 : .35) + Math.random() * .6,
+      color: smoke ? '#4a2c38' : ['#ffdf94', '#f08a5a', '#e8543c'][i % 3 + (Math.random() < .3 ? -1 : 0)]
+    });
+  }
+}
+function explode() {
+  const s = ship, c = Math.cos(s.a), n = Math.sin(s.a), y = Math.min(s.y, 110);
+  crash = {
+    t: 0, x: s.x, y, aboard: s.piloted, bursts: [.18, .4, .7],
+    pieces: SHIP_PARTS.map(([ox, oy], i) => {
+      const lx = ox, ly = oy + SHIP_BASE, dx = lx * c - ly * n, dy = lx * n + ly * c;
+      return { i, x: s.x + dx, y: y + dy, a: s.a, vx: dx * 5 + s.vx * .3 + (Math.random() - .5) * 160, vy: dy * 3 - 330 - Math.random() * 220, va: (Math.random() - .5) * 14 };
+    })
+  };
+  s.piloted = s.firing = false; showControls();
+  fireball(s.x, y, 60, 420); sound.explode();
+}
+function updateCrash(dt) {
+  const c = crash; c.t += dt;
+  if (c.t > c.bursts[0]) { c.bursts.shift(); sound.burst(); fireball(c.x + (Math.random() - .5) * 90, c.y + (Math.random() - .5) * 50, 18, 220); }
+  for (const p of c.pieces) {
+    const was = p.y; p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt;
+    for (const { ground, platforms } of sectionsBetween(p.x, p.x)) for (const b of [ground, ...platforms])
+      if (p.vy > 0 && p.x > b.x && p.x < b.x + b.w && was <= b.y - 10 && p.y > b.y - 10) { p.y = b.y - 10; p.vy *= -.35; p.vx *= .6; p.va *= .4; }
+    if (c.t < 1.1 && Math.random() < dt * 14) dust.push({ x: p.x, y: p.y, vx: 0, vy: -40, r: 5 + Math.random() * 5, t: 0, life: .5, color: Math.random() < .5 ? '#f08a5a' : '#4a2c38' });
+  }
+  const reset = c.aboard || FLIGHT.resetWhenEmpty;
+  if (reset) veil = Math.max(veil, clamp((c.t - CRASH_TIME + .5) / .45, 0, 1));
+  if (c.t > CRASH_TIME) { if (reset) resetLevel(); else { ship = newShip(); crash = null; } }
+}
+function resetLevel() {
+  ship = newShip(); crash = null; dust.length = 0; drops = []; nextDrop = 1.5; setInstrument(0); starColor = null;
+  player.safe = { x: 230, y: -MOVE.height }; player.face = 1; player.buffer = 0;
+  respawn(); showControls(); moveCamera(0, true); sound.reset();
+}
+
+function update(dt) {
+  if (!ship.piloted && !(crash && crash.aboard)) updatePlayer(dt);
+  updateEffects(dt); updateStars(dt);
+  if (crash) updateCrash(dt); else updateShip(dt);
+}
+
+/* ---------- Camera and canvas size ---------- */
+let W = 1280, H = 720, scale = 1;
+const cam = { x: 0, y: 0, look: 0 };
+const restY = () => -H * .76;      // camera height with the ground at 76% down
+function resize() {
+  const dpr = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(innerWidth * dpr)); canvas.height = Math.max(1, Math.round(innerHeight * dpr));
+  scale = Math.max(.01, Math.min(canvas.height / 720, canvas.width / 760));
+  W = canvas.width / scale; H = canvas.height / scale;
+  moveCamera(0, true);
+}
+function moveCamera(dt, snap) {
+  let x = player.x + MOVE.width / 2, y = player.y - H * .45, look = player.face * W * .08;
+  if (crash) { x = crash.x; y = crash.y - H * .55; look = 0; }
+  else if (ship.piloted) { x = ship.x; y = ship.y - H * .5 + ship.vy * .2; look = clamp(ship.vx * .35, -W * .18, W * .18); }
+  cam.look = snap ? look : lerp(cam.look, look, 1 - Math.exp(-2.2 * dt));
+  const tx = x - W / 2 + cam.look, ty = Math.min(restY(), y);
+  cam.x = snap ? tx : lerp(cam.x, tx, 1 - Math.exp(-9 * dt));
+  cam.y = snap ? ty : lerp(cam.y, ty, 1 - Math.exp(-5 * dt));
+}
+addEventListener('resize', resize);
+
+/* ---------- Scenery ---------- */
+function gradient(y0, y1, ...stops) {
+  const g = ctx.createLinearGradient(0, y0, 0, y1);
+  stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c));
+  return g;
+}
+function blob(x, y, rx, ry, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); ctx.fill(); }
+
+const stars = Array.from({ length: 170 }, (_, i) => ({
+  x: hash(i, 1), y: hash(i, 2) ** 1.4, r: .7 + hash(i, 3) ** 4 * 2, p: hash(i, 4) * 6.3
+}));
+function drawSky(t, lift, sky) {
+  ctx.fillStyle = gradient(0, H * .8, ...sky);
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff3e0';
+  const span = W + 40;
+  for (const s of stars) {
+    const x = (((s.x * span - cam.x * .015) % span) + span) % span - 20;
+    ctx.globalAlpha = (1 - s.y) * (calm ? .8 : .65 + .35 * Math.sin(t * 1.6 + s.p));
+    ctx.beginPath(); ctx.arc(x, s.y * H * .6 + lift * .02, s.r, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // One shooting star every nine seconds
+  const f = t % 9;
+  if (!calm && f < .7) {
+    const n = Math.floor(t / 9), x = W * (.2 + .6 * hash(n, 5)) + f * 520, y = H * (.05 + .15 * hash(n, 6)) + f * 190;
+    ctx.strokeStyle = '#fff3e0'; ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.globalAlpha = Math.sin(f / .7 * Math.PI);
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 95, y - 35); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+/* The journey: each planet owns a stretch of the level, left to right, then the tour starts again.
+   Colours: sky from top to horizon, then a fill and a lit edge for the far range, mesas, spires and dunes.
+   Planet art is drawn in a circle of radius 1. Moons are [x, y, radius, colour] beside it.
+   sun is the real distance from the sun, where Earth is 1. */
+const STRETCH = 4400;              // px of level per planet
+const spot = (x, y, rx, ry, c, turn = 0) => { ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, turn, 0, 7); ctx.fill(); };
+const land = (c, x, y, ...curves) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(x, y); for (const q of curves) ctx.quadraticCurveTo(...q); ctx.fill(); };
+const bands = list => { for (const [y, h, c] of list) spot(0, y, 1.3, h, c); };
+const PLANETS = [
+  { name: 'Mercury', sun: .39, size: .6, tilt: 0, base: '#a3978d', moons: [],
+    colors: ['#0e0f14', '#2a2a33', '#6b625e', '#d9b489', '#857b76', '#e8cdb0', '#6a5d5c', '#b89f8c', '#473d43', '#8d7468', '#584b50', '#9a8478'],
+    art() {
+      spot(.2, -.5, .7, .3, '#b3a89d', .3); spot(-.1, .6, .6, .25, '#8f847c', -.2);
+      for (const [x, y, r] of [[.35, -.3, .2], [-.3, -.1, .16], [.1, .3, .24], [.62, .22, .13], [-.15, -.62, .12], [.5, .62, .11], [-.4, .5, .13], [.05, -.1, .07], [.75, -.2, .07]]) { spot(x, y, r, r, '#776c66'); spot(x - r * .18, y, r * .8, r * .8, '#c2b7ab'); spot(x - r * .06, y, r * .68, r * .68, '#94897f'); }
+    } },
+  { name: 'Venus', sun: .72, size: .88, tilt: -.2, base: '#e6bf78', moons: [],
+    colors: ['#3a2416', '#7d4a22', '#c98536', '#f4cf7c', '#b98a4e', '#fbe0a0', '#935f35', '#dca457', '#5d3526', '#a8652f', '#70412c', '#c07a42'],
+    art() {
+      bands([[-.75, .16, '#f3dba4'], [-.1, .1, '#d6a55c']]);
+      land('#f7e3b2', -1.1, -.35, [-.2, -.62, .3, -.35], [.7, -.15, 1.1, -.4], [.7, .1, .2, -.12], [-.3, -.35, -1.1, -.1]);
+      land('#cf9a52', -1.1, .2, [-.3, 0, .2, .25], [.6, .45, 1.1, .2], [.6, .62, .1, .45], [-.4, .25, -1.1, .42]);
+      land('#f3dba4', -1, .62, [-.2, .4, .4, .66], [.7, .75, 1, .6], [.4, .95, -.1, .78], [-.5, .66, -1, .8]);
+    } },
+  { name: 'Earth', sun: 1, size: .92, tilt: .3, base: '#2a78b0', moons: [[-1.9, -.55, .25, '#c9cdc6']],
+    colors: ['#10243f', '#1f5480', '#5c9fb8', '#cfe3c8', '#7d9fa6', '#e6f2dc', '#4f7f78', '#9cc9a8', '#2c4b52', '#5b8a6c', '#35605a', '#7db08c'],
+    art() {
+      land('#5d9b57', -.72, -.62, [-.3, -.92, .15, -.78], [.4, -.7, .3, -.5], [.12, -.42, .1, -.28], [.02, -.16, -.08, -.2], [-.12, -.06, .08, .02], [-.12, .04, -.24, -.14], [-.42, -.32, -.72, -.62]);   // North America
+      land('#5d9b57', .06, .02, [.3, -.02, .48, .2], [.46, .4, .3, .5], [.22, .74, .14, .84], [.06, .7, .06, .45], [-.12, .22, .06, .02]);   // South America
+      land('#c4b06a', .84, -.3, [.98, -.3, 1.1, -.1], [1, .1, .86, .02], [.72, -.12, .84, -.3]);   // West Africa
+      land('#b9a767', -.5, -.44, [-.3, -.46, -.16, -.3], [-.2, -.14, -.3, -.26], [-.42, -.34, -.5, -.44]);
+      spot(.34, -.9, .26, .13, '#eef6f4', .3); spot(0, 1, .6, .13, '#eef6f4');
+      for (const [x, y, a, b, t] of [[-.35, .2, .36, .05, -.15], [.55, -.42, .3, .05, .2], [.4, .1, .24, .04, -.2], [-.2, .58, .42, .055, .12], [-.55, -.12, .22, .04, .1], [.62, .62, .24, .045, -.3]]) spot(x, y, a, b, '#f5faf8e0', t);
+    } },
+  { name: 'Mars', sun: 1.52, size: .74, tilt: .35, base: '#cb623c', moons: [[-1.75, -.5, .1, '#a08a7c'], [1.6, .75, .07, '#a08a7c']],
+    colors: ['#12232e', '#1f4a56', '#6d8380', '#f2a673', '#9c7a75', '#f7c094', '#955450', '#e08a66', '#63303a', '#a4503f', '#7a3b42', '#d0694c'],
+    art() {
+      spot(.2, -.35, .7, .28, '#de8354', -.1);
+      land('#8e3f30', -.9, .1, [-.4, -.02, -.1, .16], [.2, .1, .5, .24], [.8, .2, .9, .35], [.4, .55, 0, .4], [-.4, .5, -.9, .1]);
+      land('#8e3f30', .3, -.5, [.5, -.62, .7, -.42], [.6, -.2, .45, -.14], [.42, -.34, .3, -.5]);
+      ctx.strokeStyle = '#74301f'; ctx.lineWidth = .05; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-.45, -.06); ctx.quadraticCurveTo(0, -.14, .3, .02); ctx.stroke();      // Valles Marineris
+      spot(-.55, -.32, .12, .11, '#a54b31'); spot(-.53, -.31, .06, .05, '#e59a6c');      // Olympus Mons
+      spot(0, -.97, .42, .16, '#f8ece1'); spot(0, 1, .3, .1, '#f8ece1');
+    } },
+  { name: 'Jupiter', sun: 5.2, size: 1.32, tilt: -.06, base: '#e3bd92', moons: [[-1.42, .1, .06, '#ecd36c'], [-1.68, .03, .05, '#e4ded2'], [1.4, -.1, .08, '#b7a48f'], [1.72, -.16, .07, '#8d8078']],
+    colors: ['#241821', '#5b3440', '#b06f58', '#f3cf9e', '#a67a68', '#f6d9b0', '#7f4c48', '#d59a78', '#4d2c38', '#94553f', '#643a42', '#b97560'],
+    art() {
+      const stripe = (y, h, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-1.1, y); for (let x = -1.1; x <= 1.11; x += .1) ctx.lineTo(x, y + .018 * Math.sin(x * 13 + y * 9)); for (let x = 1.1; x >= -1.11; x -= .1) ctx.lineTo(x, y + h + .02 * Math.sin(x * 10 + y * 7)); ctx.fill(); };
+      for (const [y, h, c] of [[-1, .28, '#a97f66'], [-.6, .07, '#c08a66'], [-.42, .2, '#b0633f'], [-.36, .05, '#cc8a5e'], [-.08, .05, '#f3dfc0'], [.13, .19, '#a9593b'], [.24, .04, '#cf9166'], [.47, .07, '#c79a78'], [.64, .06, '#b98566'], [.78, .3, '#96705e']]) stripe(y, h, c);
+      spot(.38, .36, .23, .135, '#f0d8b6'); spot(.38, .36, .185, .1, '#c2492f'); spot(.39, .365, .1, .05, '#d86a48');      // the Great Red Spot
+      for (const x of [-.6, -.42, -.24]) spot(x, .56, .05, .032, '#f7ead2');
+    } },
+  { name: 'Saturn', sun: 9.54, size: .98, tilt: -.38, base: '#e2c58a', moons: [[-1.7, -1, .1, '#d9a24e'], [1.75, .95, .05, '#e4e4de']],
+    colors: ['#1d1d2e', '#4a4560', '#9c8878', '#f0d79a', '#978672', '#f5e3b4', '#75644f', '#cbb07a', '#463a3e', '#8a6a48', '#5a4a48', '#a98c66'],
+    rings: [[1.36, .16, '#a58c66'], [1.62, .3, '#ecd6a3'], [1.93, .2, '#c9ae7c']], squash: .27,
+    art() { bands([[-.92, .2, '#b7995f'], [-.55, .1, '#f0dcab'], [-.25, .07, '#cda867'], [.05, .1, '#f0dcab'], [.4, .08, '#cda867'], [.7, .1, '#d6b577']]); } },
+  { name: 'Uranus', sun: 19.2, size: .9, tilt: 1.42, base: '#a6dfe2', moons: [[-1.55, .35, .06, '#cdd8d8'], [1.5, -.75, .05, '#b2bfc2']],
+    colors: ['#0c2a33', '#1d5f6b', '#63aab0', '#d3f0e4', '#6fa3a8', '#e2faf0', '#47777f', '#95ccc9', '#27474f', '#54838a', '#345a64', '#76adaf'],
+    rings: [[1.56, .02, '#cfe9e8'], [1.72, .045, '#e6f7f4']], squash: .2,
+    art() { bands([[-.85, .3, '#c9f0ee'], [-.1, .16, '#b4e6e7'], [.75, .3, '#8dcdd4']]); } },
+  { name: 'Neptune', sun: 30.1, size: .92, tilt: -.45, base: '#3d63cf', moons: [[-1.65, .5, .13, '#d8c8c4']],
+    colors: ['#0a1030', '#1c2f6e', '#4a68b4', '#b3c6ee', '#6479b0', '#d3def8', '#465694', '#8c9fd8', '#262f5c', '#4b5c9e', '#343f78', '#7084c4'],
+    art() {
+      bands([[-.8, .25, '#3152b4'], [-.35, .1, '#5179e0'], [.25, .13, '#5179e0'], [.8, .25, '#2b489f']]);
+      spot(.12, .02, .24, .125, '#23397f'); spot(.12, .17, .22, .035, '#e8f0ff');      // the Great Dark Spot
+      spot(.45, -.45, .24, .025, '#e8f0ff', .05); spot(-.35, -.3, .2, .022, '#e8f0ff', -.04); spot(.4, .52, .2, .022, '#e8f0ff'); spot(-.25, .55, .1, .03, '#23397f');
+    } }
+];
+const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
+const palettes = PLANETS.map(p => p.colors.map(rgb));
+const hex = v => '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+// Which planet the camera is at. up: 1 when it is high in the sky, 0 when it is below the horizon
+function whereabouts() {
+  const pos = Math.max(0, (cam.x + W / 2 - cam.look) / STRETCH), i = Math.floor(pos), u = pos - i, n = PLANETS.length;
+  const near = i === 0 && u < .5 ? 1 : Math.min(u, 1 - u) / .12;
+  const next = u > .5 ? i + 1 : i, mix = next === 0 ? 1 : smooth((pos - next + .12) / .24);       // colours blend across each border
+  const from = palettes[(Math.max(next, 1) - 1) % n], to = palettes[next % n];
+  return { pos, index: i % n, u, up: smooth(near), colors: from.map((c, k) => hex(c.map((v, m) => lerp(v, to[k][m], mix)))) };
+}
+const placeName = document.getElementById('placename'), dots = document.getElementById('dots');
+dots.innerHTML = PLANETS.map(p => `<i style="background:${p.base}"></i>`).join('');
+let shown = -1;
+function showPlace(i) {
+  if (i === shown) return;
+  shown = i; placeName.textContent = PLANETS[i].name;
+  [...dots.children].forEach((e, k) => e.classList.toggle('here', k === i));
+}
+// The sun shrinks smoothly from Mercury to Neptune, by real distance. The true range (77 times) is
+// softened by SUN_FADE so that it still shows as a small disc at Neptune; 1 would be true to life.
+const SUN_FADE = .6;
+function sunScale(pos) {           // 1 at Mercury
+  const n = PLANETS.length, at = i => Math.log(PLANETS[i].sun), border = Math.round(pos / n) * n;
+  const away = pos - border;       // distance from the point where the tour starts again
+  let d;
+  if (border > 0 && Math.abs(away) < .5) d = lerp(at(n - 1), at(0), smooth((away + .12) / .24));
+  else { const p = clamp((pos % n) - .5, 0, n - 1), i = Math.min(Math.floor(p), n - 2); d = lerp(at(i), at(i + 1), p - i); }
+  return Math.exp((at(0) - d) * SUN_FADE);
+}
+function sunAt(pos, lift) { return { x: W * .8, y: H * .32 + lift * .04, r: Math.min(H * .165, W * .125) * sunScale(pos) }; }
+function drawSun({ x, y, r }, t) {
+  const pulse = calm ? 1 : 1 + .025 * Math.sin(t * 1.1), reach = (r * 2.6 + 26) * pulse;
+  const g = ctx.createRadialGradient(x, y, r * .8, x, y, reach);
+  g.addColorStop(0, '#ffeab0b0'); g.addColorStop(.35, '#ffdc8c4d'); g.addColorStop(1, '#ffd27a00');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, reach, 0, 7); ctx.fill();
+  blob(x, y, r * 1.14 * pulse, r * 1.14 * pulse, '#ffe08a80');
+  blob(x, y, r, r, '#ffe9a6'); blob(x, y, r * .82, r * .82, '#fff7da');
+}
+function drawPlanet({ index, u, up, colors }, lift, sun) {
+  if (up <= 0) return;
+  const p = PLANETS[index], R = Math.min(H * .19, W * .16) * p.size;
+  const x = W * (.32 - (u - .5) * .14), y = lerp(H + R * 2.6, H * .3 + lift * .04, up);
+  const far = Math.hypot(sun.x - x, sun.y - y), lx = (sun.x - x) / far * .4, ly = (sun.y - y) / far * .4;      // towards the sun
+  const ring = (a, b) => { for (const [r, w, c] of p.rings || []) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(0, 0, r, r * p.squash, 0, a, b); ctx.stroke(); } };
+  ctx.save(); ctx.translate(x, y); ctx.scale(R, R);
+  for (const [mx, my, r, c] of p.moons) { spot(mx, my, r, r, c); ctx.save(); ctx.beginPath(); ctx.arc(mx, my, r, 0, 7); ctx.clip(); ctx.fillStyle = colors[0] + '80'; ctx.beginPath(); ctx.arc(mx, my, r * 1.02, 0, 7); ctx.arc(mx + r * lx, my + r * ly, r * 1.02, 0, 7, true); ctx.fill('evenodd'); ctx.restore(); }
+  ctx.save(); ctx.rotate(p.tilt); ring(Math.PI, Math.PI * 2); ctx.restore();
+  ctx.save(); ctx.beginPath(); ctx.arc(0, 0, 1, 0, 7); ctx.clip();
+  ctx.fillStyle = p.base; ctx.fillRect(-1, -1, 2, 2);
+  ctx.save(); ctx.rotate(p.tilt); p.art(); ctx.restore();
+  ctx.fillStyle = colors[0] + '99'; ctx.beginPath(); ctx.arc(0, 0, 1.02, 0, 7); ctx.arc(lx, ly, 1.02, 0, 7, true); ctx.fill('evenodd');      // night side
+  ctx.restore();
+  ctx.save(); ctx.rotate(p.tilt); ring(-.02, Math.PI + .02); ctx.restore();
+  ctx.restore();
+}
+// A line of hills. Points stay fixed to the world, so slopes don't shimmer while scrolling.
+function ridge(par, lift, base, height, step, fill, rim) {
+  const ox = cam.x * par, y0 = base + lift * par, line = new Path2D(), body = new Path2D();
+  let first = true;
+  for (let wx = Math.floor(ox / step) * step - step; wx <= ox + W + step * 2; wx += step) {
+    const x = wx - ox, y = y0 - height(wx);
+    if (first) { line.moveTo(x, y); body.moveTo(x, H + 10); first = false; } else line.lineTo(x, y);
+    body.lineTo(x, y);
+  }
+  body.lineTo(W + step * 3, H + 10); body.closePath();
+  ctx.fillStyle = fill; ctx.fill(body);
+  ctx.strokeStyle = rim; ctx.lineWidth = 2.5; ctx.lineJoin = 'round'; ctx.stroke(line);
+}
+const peaks = x => 60 + 210 * noise(x / 170, 11) * noise(x / 620, 12, true) + 24 * noise(x / 34, 13);
+const mesas = x => 30 + 120 * clamp((noise(x / 210, 21, true) - .42) * 5, 0, 1) + 55 * clamp((noise(x / 120, 22, true) - .55) * 6, 0, 1) + 6 * noise(x / 22, 23);
+const dunes = x => 20 + 85 * noise(x / 260, 31, true) + 18 * noise(x / 70, 32, true);
+function haze(y, h, color) { ctx.fillStyle = gradient(y - h, y, color + '00', color); ctx.fillRect(0, y - h, W, h + 1); }
+
+// Leaning, wind-carved spires standing among the dunes
+function drawSpires(par, lift, dark, lit) {
+  const cell = 330, ox = cam.x * par, y = H * .8 + lift * par;
+  for (let i = Math.floor(ox / cell) - 1; i <= (ox + W) / cell + 1; i++) {
+    if (hash(i, 41) < .35) continue;
+    const x = (i + hash(i, 42) * .6) * cell - ox, h = 150 + 150 * hash(i, 43), w = 34 + 30 * hash(i, 44), lean = (hash(i, 45) - .5) * 90;
+    const path = k => {
+      ctx.beginPath(); ctx.moveTo(x - w * 1.5 * k, y);
+      ctx.bezierCurveTo(x - w * .5 * k, y - h * .3, x + lean - w * .5 * k, y - h * .6, x + lean - w * .55 * k, y - h * .92);
+      ctx.quadraticCurveTo(x + lean, y - h * 1.08, x + lean + w * .55, y - h * .92);
+      ctx.bezierCurveTo(x + lean + w * .3, y - h * .6, x + w * .5, y - h * .3, x + w * 1.5, y); ctx.fill();
+    };
+    ctx.fillStyle = lit; path(1);
+    ctx.fillStyle = dark; ctx.save(); ctx.translate(-5, 3); path(.98); ctx.restore();
+  }
+}
+
+/* ---------- Terrain ---------- */
+function drawGround(g) {
+  const { x, y, w } = g, bottom = cam.y + H + 20;
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(x, bottom); ctx.lineTo(x, y + 12); ctx.quadraticCurveTo(x, y, x + 12, y);
+  ctx.lineTo(x + w - 12, y); ctx.quadraticCurveTo(x + w, y, x + w, y + 12); ctx.lineTo(x + w, bottom); ctx.closePath(); ctx.clip();
+  ctx.fillStyle = gradient(y, y + 320, '#4d1f2e', '#25101d'); ctx.fillRect(x, y, w, bottom - y);
+  for (let k = 0; k < 9; k++) {      // buried stones
+    const s = Math.round(x) + k, bx = x + hash(s, 51) * w, by = y + 60 + hash(s, 52) * 190, r = 12 + hash(s, 53) * 26;
+    blob(bx, by, r, r * .55, '#341624'); blob(bx + 3, by - 3, r * .8, r * .36, '#612a37');
+  }
+  ctx.fillStyle = '#c9583f'; ctx.beginPath(); ctx.moveTo(x, y);      // sunlit crust
+  for (let q = 0; q <= w + 30; q += 30) ctx.lineTo(x + q, y + 15 + 13 * noise((x + q) / 55, 54, true));
+  ctx.lineTo(x + w + 30, y); ctx.fill();
+  ctx.fillStyle = '#ffb27d'; ctx.fillRect(x, y, w, 5);
+  ctx.fillStyle = '#f08a5a66'; ctx.fillRect(x + w - 5, y, 5, bottom - y);
+  ctx.restore();
+}
+function drawPlatform(b, t) {
+  const { x, y, w, seed } = b, d = 34 + 22 * hash(seed, 61), m = x + w * lerp(.35, .65, hash(seed, 62));
+  const under = k => { ctx.beginPath(); ctx.moveTo(x + 4, y); ctx.quadraticCurveTo(x - 4, y + 16, x + w * .16, y + 20 * k); ctx.quadraticCurveTo(m - w * .12, y + d * .7 * k, m, y + d * k); ctx.quadraticCurveTo(m + w * .16, y + d * .55 * k, x + w * .87, y + 20 * k); ctx.quadraticCurveTo(x + w + 4, y + 16, x + w - 4, y); ctx.fill(); };
+  ctx.fillStyle = '#3a1826'; under(1);
+  ctx.fillStyle = '#7d3340'; under(.62);
+  ctx.fillStyle = '#c9583f'; ctx.beginPath(); ctx.roundRect(x, y, w, 13, 6); ctx.fill();
+  ctx.fillStyle = '#ffb27d'; ctx.beginPath(); ctx.roundRect(x, y, w, 5, 3); ctx.fill();
+  // The crystal that holds it up
+  const bob = calm ? 0 : Math.sin(t * 2 + seed) * 2.5;
+  ctx.fillStyle = '#7fe0d2'; ctx.beginPath(); ctx.moveTo(m, y + d + 24 + bob); ctx.lineTo(m - 7, y + d + 9 + bob); ctx.lineTo(m, y + d - 1 + bob); ctx.lineTo(m + 7, y + d + 9 + bob); ctx.fill();
+  ctx.fillStyle = '#e2fff6'; ctx.beginPath(); ctx.moveTo(m, y + d + 24 + bob); ctx.lineTo(m + 7, y + d + 9 + bob); ctx.lineTo(m, y + d - 1 + bob); ctx.fill();
+}
+const PROPS = [
+  () => { blob(0, 0, 34, 20, '#7d3340'); blob(6, -2, 25, 15, '#b8503e'); blob(-26, 0, 15, 10, '#63303a'); },
+  () => { for (const [x, h, w] of [[-13, 30, 8], [12, 38, 9], [0, 58, 11]]) {
+      ctx.fillStyle = '#3f9d9b'; ctx.beginPath(); ctx.moveTo(x - w, 2); ctx.lineTo(x - w * .8, -h * .7); ctx.lineTo(x, -h); ctx.lineTo(x + w * .8, -h * .7); ctx.lineTo(x + w, 2); ctx.fill();
+      ctx.fillStyle = '#a9f0e2'; ctx.beginPath(); ctx.moveTo(x + 1, 2); ctx.lineTo(x, -h); ctx.lineTo(x + w * .8, -h * .7); ctx.lineTo(x + w, 2); ctx.fill(); } },
+  sway => { for (const [x, h, r] of [[-12, 34, 8], [4, 62, 12], [18, 26, 6]]) {
+      const tx = x + sway * h * .08;
+      ctx.strokeStyle = '#2b5a60'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x * .3, 2); ctx.quadraticCurveTo(x, -h * .4, tx, -h); ctx.stroke();
+      blob(tx, -h, r, r, '#e4a03f'); blob(tx + r * .25, -h - r * .2, r * .6, r * .6, '#ffdf94'); } },
+  () => { blob(0, 1, 46, 9, '#7d3340'); blob(0, -1, 34, 5, '#3a1826'); blob(8, 1, 22, 2.5, '#612a37'); }
+];
+// The lander, as [centre x, centre y, draw]. The origin is the ground between its feet.
+const leg = k => () => { ctx.lineCap = 'round'; ctx.strokeStyle = '#6f7f83'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(k * 30, -46); ctx.lineTo(k * 60, -4); ctx.stroke(); blob(k * 62, -3, 15, 5, '#a9b8b6'); };
+const SHIP_PARTS = [
+  [-46, -25, leg(-1)],
+  [46, -25, leg(1)],
+  [0, -28, () => { ctx.fillStyle = '#4c5a62'; ctx.beginPath(); ctx.moveTo(-13, -40); ctx.lineTo(-22, -16); ctx.lineTo(22, -16); ctx.lineTo(13, -40); ctx.fill(); }],
+  [-19, -144, () => { ctx.lineCap = 'round'; ctx.strokeStyle = '#6f7f83'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-14, -126); ctx.lineTo(-24, -160); ctx.stroke(); blob(-24, -162, 5, 5, '#e8543c'); }],
+  [-20, -56, () => { ctx.fillStyle = '#c4902f'; ctx.beginPath(); ctx.roundRect(-46, -74, 60, 36, 7); ctx.fill(); }],
+  [26, -56, () => { ctx.fillStyle = '#efc05c'; ctx.beginPath(); ctx.roundRect(6, -74, 40, 36, 7); ctx.fill(); }],
+  [0, -100, () => {
+    ctx.fillStyle = '#a9b8b6'; ctx.beginPath(); ctx.moveTo(-40, -74); ctx.bezierCurveTo(-46, -150, 46, -150, 40, -74); ctx.fill();
+    ctx.fillStyle = '#f3efe2'; ctx.beginPath(); ctx.moveTo(-14, -74); ctx.bezierCurveTo(-22, -138, 42, -146, 40, -74); ctx.fill();
+    blob(10, -101, 17, 17, '#6f7f83'); blob(10, -101, 12, 12, '#1f4a56');
+    if (ship.piloted) {              // the pilot at the window
+      ctx.fillStyle = hex(bodyColor); ctx.beginPath(); ctx.roundRect(2, -108, 16, 15, 3); ctx.fill();
+      ctx.fillStyle = '#12232e'; ctx.beginPath(); ctx.roundRect(player.face > 0 ? 9 : 2, -105, 9, 5, 2); ctx.fill();
+    } else blob(14, -105, 4, 4, '#d8f5ee');
+  }]
+];
+function drawShip(t, mix) {
+  const x = lerp(ship.px, ship.x, mix), y = lerp(ship.py, ship.y, mix), a = lerp(ship.pa, ship.a, mix);
+  drawShadow(x, y + SHIP_BASE * Math.cos(a) - 6, 72);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.translate(0, SHIP_BASE);
+  if (ship.firing) {
+    const l = calm ? 44 : 44 + 9 * Math.sin(t * 60) + 6 * Math.sin(t * 37);
+    for (const [w, k, c] of [[19, 1, '#e8543c'], [13, .72, '#f7a24f'], [7, .45, '#fff3c9']]) {
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-w, -17); ctx.quadraticCurveTo(-w, -17 + l * k * .5, 0, -17 + l * k); ctx.quadraticCurveTo(w, -17 + l * k * .5, w, -17); ctx.fill();
+    }
+  }
+  for (const [, , draw] of SHIP_PARTS) draw();
+  ctx.restore();
+}
+function drawCrash() {
+  const c = crash;
+  for (const p of c.pieces) {
+    const [ox, oy, draw] = SHIP_PARTS[p.i];
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.translate(-ox, -oy); draw(); ctx.restore();
+  }
+  if (c.t < .6) {                      // shock wave
+    const k = c.t / .6; ctx.globalAlpha = 1 - k; ctx.strokeStyle = '#fff3c9'; ctx.lineWidth = 16 * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 40 + 300 * Math.sqrt(k), 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+  }
+}
+const starShape = new Path2D();
+for (let i = 0; i < 10; i++) { const r = i % 2 ? .48 : 1, a = i * Math.PI / 5 - Math.PI / 2; starShape.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+starShape.closePath();
+function drawDrops(t) {
+  for (const d of drops) {
+    const { color } = INSTRUMENTS[d.kind], bob = d.landed && !calm ? Math.sin(t * 2.6 + d.tx) * 3 - 2 : 0;
+    ctx.globalAlpha = d.landed ? clamp((STARS.stay - d.t) / 3, 0, 1) : 1;      // fades before it goes
+    if (!d.landed) {
+      const l = Math.hypot(520, 820), ux = d.side * 520 / l, uy = -820 / l, tail = ctx.createLinearGradient(d.x, d.y, d.x + ux * 210, d.y + uy * 210);
+      tail.addColorStop(0, color); tail.addColorStop(1, color + '00'); ctx.fillStyle = tail;
+      ctx.beginPath(); ctx.moveTo(d.x - uy * 11, d.y + ux * 11); ctx.lineTo(d.x + ux * 210, d.y + uy * 210); ctx.lineTo(d.x + uy * 11, d.y - ux * 11); ctx.fill();
+    }
+    blob(d.x, d.y + bob, 30, 30, color + '2e'); blob(d.x, d.y + bob, 22, 22, color + '40');
+    ctx.save(); ctx.translate(d.x, d.y + bob); ctx.rotate(d.landed ? 0 : d.t * 5 * -d.side); ctx.scale(17, 17); ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#25101d'; ctx.lineWidth = .3; ctx.stroke(starShape); ctx.fillStyle = color; ctx.fill(starShape);
+    ctx.scale(.5, .5); ctx.fillStyle = '#ffffffb0'; ctx.fill(starShape); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* ---------- Drawing the character ---------- */
+const OWN_COLOR = '#f7fffb', SHADE = [18, 35, 46];
+let bodyColor = rgb(OWN_COLOR);      // blends towards the star's colour
+let sheet = null;
+const tinted = {};                   // coloured copies of the sprite sheet, made when first needed
+function sheetIn(color) {
+  if (!color || !SPRITE.starTint) return sheet;
+  if (!tinted[color]) {
+    const c = tinted[color] = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = sheet.width; c.height = sheet.height;
+    g.drawImage(sheet, 0, 0); g.globalCompositeOperation = 'multiply'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    g.globalCompositeOperation = 'destination-in'; g.drawImage(sheet, 0, 0);      // keeps the transparent parts clear
+  }
+  return tinted[color];
+}
+if (SPRITE.src) {
+  const img = new Image();
+  img.onload = () => { sheet = img; };
+  img.onerror = () => console.error('Sprite sheet not found: ' + SPRITE.src + '. Drawing the square instead.');
+  img.src = SPRITE.src;
+}
+function drawPlayer(x, y) {
+  const w = MOVE.width, h = MOVE.height;
+  ctx.save();
+  ctx.translate(x + w / 2, y + h);              // origin at the feet
+  if (sheet) {
+    const a = SPRITE.animations[player.anim], n = Math.floor(player.animTime * a.fps);
+    const f = a.start + (a.loop ? n % a.frames : Math.min(n, a.frames - 1));
+    const dh = SPRITE.drawHeight, dw = dh * SPRITE.frameWidth / SPRITE.frameHeight;
+    ctx.scale(player.face * (SPRITE.facesRight ? 1 : -1), 1);
+    ctx.imageSmoothingEnabled = !SPRITE.pixelArt;
+    ctx.drawImage(sheetIn(starColor), f * SPRITE.frameWidth, a.row * SPRITE.frameHeight, SPRITE.frameWidth, SPRITE.frameHeight, -dw / 2, -dh + SPRITE.footOffset, dw, dh);
+  } else {
+    ctx.scale(player.sx * player.face, player.sy);
+    ctx.transform(1, 0, -player.vx * player.face / MOVE.speed * .1, 1, 0, 0);     // lean into the run
+    const s = h;
+    ctx.fillStyle = hex(bodyColor.map((v, i) => lerp(v, SHADE[i], .32))); ctx.beginPath(); ctx.roundRect(-s / 2, -s, s, s, 7); ctx.fill();
+    ctx.fillStyle = hex(bodyColor); ctx.beginPath(); ctx.roundRect(-s / 2 + 7, -s, s - 7, s - 7, 7); ctx.fill();
+    ctx.fillStyle = '#12232e'; ctx.beginPath(); ctx.roundRect(-3, -s + 11, 23, 14, 5); ctx.fill();   // visor shows the facing side
+    ctx.fillStyle = INSTRUMENTS[instrument].color; ctx.beginPath(); ctx.roundRect(8, -s + 14, 8, 4, 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function drawShadow(cx, feet, r) {
+  let top = null;
+  for (const s of sectionsBetween(cx, cx)) for (const b of [s.ground, ...s.platforms])
+    if (cx > b.x && cx < b.x + b.w && b.y >= feet - 2 && (top === null || b.y < top)) top = b.y;
+  if (top === null) return;
+  const k = clamp(1 - (top - feet) / 320, .25, 1);
+  ctx.globalAlpha = .5 * k; blob(cx, top + 3, r * k, 4.5 * k, '#25101d'); ctx.globalAlpha = 1;
+}
+
+function render(t, mix) {
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  const lift = restY() - cam.y;     // how far the camera has risen
+  const place = whereabouts(), c = place.colors, sun = sunAt(place.pos, lift);
+  showPlace(place.index);
+  drawSky(t, lift, c.slice(0, 4)); drawSun(sun, t); drawPlanet(place, lift, sun);
+  ridge(.1, lift, H * .74, peaks, 17, c[4], c[5]);
+  haze(H * .78 + lift * .22, H * .2, c[3]);
+  ridge(.22, lift, H * .77, mesas, 11, c[6], c[7]);
+  drawSpires(.38, lift, c[8], c[9]);
+  ridge(.5, lift, H * .82, dunes, 20, c[10], c[11]);
+
+  const shake = crash && !calm ? 14 * Math.max(0, 1 - crash.t / .7) : 0;
+  ctx.save(); ctx.translate(-cam.x + shake * Math.sin(t * 91), -cam.y + shake * Math.sin(t * 73));
+  const seen = sectionsBetween(cam.x - 100, cam.x + W + 100);
+  for (const s of seen) {
+    // Darkness in the gap, so it never reads as solid ground
+    const gx = s.ground.x + s.ground.w, gy = s.ground.y;
+    ctx.fillStyle = gradient(gy, gy + 150, '#12101a00', '#12101a'); ctx.fillRect(gx - 14, gy, (s.i + 1) * SECTION - gx + 28, cam.y + H - gy + 10);
+    for (const p of s.props) {
+      ctx.save(); ctx.translate(p.x, s.ground.y); ctx.scale(p.s * p.flip, p.s);
+      PROPS[p.kind](calm ? 0 : Math.sin(t * 1.3 + p.x)); ctx.restore();
+    }
+    drawGround(s.ground);
+  }
+  for (const s of seen) for (const b of s.platforms) drawPlatform(b, t);
+  drawDrops(t);
+  const x = lerp(player.px, player.x, mix), y = lerp(player.py, player.y, mix);
+  const walking = !ship.piloted && !(crash && crash.aboard);
+  if (crash) drawCrash(); else drawShip(t, mix);
+  if (walking) drawShadow(x + MOVE.width / 2, y + MOVE.height, 28);
+  for (const d of dust) { ctx.globalAlpha = .75 * (1 - d.t / d.life); blob(d.x, d.y, d.r * (1 + d.t), d.r * (1 + d.t), d.color); }
+  ctx.globalAlpha = 1;
+  if (walking) drawPlayer(x, y);
+  ctx.restore();
+  if (veil > 0) { ctx.globalAlpha = veil; ctx.fillStyle = '#12232e'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+}
+
+/* ---------- Main loop: fixed steps, so motion is the same on every screen ---------- */
+const STEP = 1 / 120;
+let last = 0, owed = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, .1); last = now; owed += dt;
+  while (owed >= STEP) { update(STEP); owed -= STEP; }
+  engineSound(ship.firing); musicTick();
+  if (voice && (!keys.jump || ship.piloted)) releaseNote();      // the note lasts as long as the key is held
+  moveCamera(dt); render(now / 1000, owed / STEP);
+  requestAnimationFrame(frame);
+}
+function start(saved) {
+  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+    player.safe = { x: saved.x, y: saved.y }; respawn();
+  }
+  resize(); canvas.focus();
+  requestAnimationFrame(now => { last = now; frame(now); });
+}
+const hot = window.claude?.hot;     // keeps the player's place when a hosted copy reloads
+hot?.snapshot?.(() => player.safe);
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+</script>
+</body>
+</html>

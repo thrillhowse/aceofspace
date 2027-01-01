@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Alien planet platformer</title>
-<meta name="claude:search" content="A side-scrolling platformer sandbox set on an alien planet at dusk. The player runs with the arrow keys and jumps up to three times in a row with the space bar across rocky ground, gaps and floating slabs, with layered mountains and stars behind. The eight planets of the solar system, Mercury to Neptune, rise and set in turn as the player travels right, and the colours of the sky and hills change with them, while the sun shrinks into the distance. A parked lander can be boarded and flown like a lunar lander game, and it explodes in a hard crash, which resets the level. It has sound effects and slow ambient space music with a different score for each planet, with buttons to turn off the music or all sound. Each jump plays a note in the key of the music, set by where the player jumps, and holding the key sustains it. Coloured stars fall onto platforms, and catching one changes the instrument and the character's colour. No score or enemies. Also known as a side scroller, jump game or parallax animation.">
+<meta name="claude:search" content="A space platformer game with one complete level across the eight planets, Mercury to Neptune. Run, triple jump and dodge a different hazard on each planet, then copy a short melody on coloured note stones to open each gate and win back a ship part. Rebuild the ship and fly it home to Earth. Has hearts, checkpoints, a title screen, pause, results and best time, music for each planet, falling stars that change the jump instrument, and a free flight sandbox. Also known as a side scroller, jump game or music puzzle.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 *{box-sizing:border-box}
@@ -18,7 +18,7 @@ kbd{display:inline-block;min-width:30px;padding:2px 8px;margin-right:4px;border-
 #pad{display:none;position:fixed;left:16px;right:16px;bottom:20px;justify-content:space-between;pointer-events:none}
 #pad div{display:flex;gap:10px}
 #pad button{width:60px;height:60px;border:0;border-radius:50%;background:#fdf1e4d9;color:#3a1826;font:inherit;font-size:22px;pointer-events:auto;touch-action:none}
-#pad #tx{font-size:16px}#pad #tx[hidden]{display:none}
+#pad #tx,#pad .word{font-size:16px}#pad [hidden]{display:none}
 #pad #tj{width:84px;font-size:16px;border-radius:30px}
 #place{position:fixed;left:16px;bottom:16px;font-size:20px;line-height:1.2;pointer-events:none}
 #place p{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:16px}
@@ -31,32 +31,59 @@ kbd{display:inline-block;min-width:30px;padding:2px 8px;margin-right:4px;border-
 .snd:focus-visible{outline:3px solid #7fe0d2;outline-offset:2px}
 .snd svg{display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .snd[aria-pressed=true] .on,.snd[aria-pressed=false] .off{display:none}
-@media (pointer:coarse){.snd,#place{top:16px;bottom:auto}.hint{top:76px}#pad{display:flex}#hint,.hint .k{display:none}}
+#tune{z-index:2}#mute{z-index:2}
+#pause{right:124px}
+#banner{position:fixed;left:16px;right:16px;top:112px;margin:0 auto;width:fit-content;max-width:min(620px,calc(100vw - 32px));padding:8px 18px;border-radius:10px;background:#12232ee0;font-size:20px;text-align:center;text-wrap:balance;pointer-events:none;transition:opacity .3s}
+#banner.off{opacity:0}
+.level .free,body:not(.level) .trip{display:none}
+.level .hint{left:210px;right:210px}
+#menu{position:fixed;inset:0;display:grid;align-content:center;justify-content:start;gap:20px;padding:24px clamp(24px,9vw,140px);overflow:auto;background:linear-gradient(90deg,#0b141ceb,#0b141cd9 45%,#0b141c40)}
+#menu[hidden]{display:none}
+#menu>*{width:min(560px,calc(100vw - 48px))}
+#menu h1{margin:0;font-size:clamp(34px,6vw,58px);line-height:1.05;text-wrap:balance}
+#menu p{margin:0 0 10px;font-size:18px;font-weight:400}
+#menu dl{display:grid;grid-template-columns:auto 1fr;gap:6px 20px;margin:0;font-size:18px}
+#menu dt{font-weight:400}#menu dd{margin:0;font-variant-numeric:tabular-nums}
+#choices{display:flex;flex-wrap:wrap;gap:12px}
+#choices button{min-height:48px;padding:8px 20px;border:0;border-radius:8px;background:#fdf1e4;color:#3a1826;font:inherit;font-size:18px;cursor:pointer;box-shadow:0 3px 0 #b9857a}
+#choices button:first-child{background:#7fe0d2;color:#12232e;box-shadow:0 3px 0 #3f9d9b}
+#choices button:hover{filter:brightness(1.08)}
+#choices button:focus-visible{outline:3px solid #ffd95e;outline-offset:3px}
+.menu .hint,.menu #place,.menu #pad,.menu #pause,.menu #banner{display:none}
+@media (max-width:420px){#pad div{gap:6px}#pad button{width:52px;height:52px}#pad #tj{width:72px}}
+@media (max-width:760px){#menu{background:#0b141cd9}.level .hint{left:16px;right:16px;top:118px}#banner{top:36%}}
+@media (pointer:coarse){.snd,#place{top:16px;bottom:auto}.hint{top:76px}.level #place{top:118px}#pad{display:flex}#hint,.hint .k{display:none}}
 @media (prefers-reduced-motion:reduce){.hint{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="game" tabindex="0" role="img" aria-label="Side-scrolling space level that passes the eight planets from Mercury to Neptune. Move with the arrow keys, jump with space, and press it again in the air to double and triple jump. Jump into the ship to fly it: left and right rotate, up fires the engine, E gets out."></canvas>
+<canvas id="game" tabindex="0" role="img" aria-label="Side-scrolling space game across the eight planets from Mercury to Neptune. Move with the arrow keys, jump with space, and press it again in the air to double and triple jump. Shift boosts forward in the air. At each gate, jump on the coloured stones in the order shown. In the ship, left and right rotate, up fires the engine, holding shift floats in place, E gets out. P pauses."></canvas>
 <div id="hint" class="hint">
   <span><kbd>←</kbd><kbd>→</kbd>Move</span>
   <span><kbd>Space</kbd>Jump, up to three times. Hold for a long note</span>
+  <span><kbd>Shift</kbd>Boost forward in the air</span>
   <span><kbd>↓</kbd>Drop through a platform</span>
-  <span>Jump into the ship to fly it</span>
+  <span class="free">Jump into the ship to fly it</span>
   <span>Touch a fallen star for a new sound</span>
 </div>
 <div id="fly" class="hint off">
   <span class="k"><kbd>&larr;</kbd><kbd>&rarr;</kbd>Rotate</span>
   <span class="k"><kbd>&uarr;</kbd>or <kbd>Space</kbd>Engine</span>
+  <span class="k"><kbd>Shift</kbd>Hold still in the air</span>
   <span class="k"><kbd>E</kbd>Get out</span>
+  <span id="home" class="trip"></span>
   <span id="status">Landed</span>
 </div>
 <div id="place"><p><svg id="instrumentstar" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.6 7.1.8-5.300 4.800 1.500 7L12 17.700 5.700 21.200l1.500-7L1.900 9.400 9 8.600z" fill="currentColor"/></svg><span id="instrument">Synth</span></p><span id="placename">Mercury</span><div id="dots" aria-hidden="true"></div></div>
+<div id="banner" class="off" role="status"></div>
+<button id="pause" class="snd" aria-label="Pause" title="Pause (P)"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
 <button id="tune" class="snd" aria-pressed="false" aria-label="Turn music off" title="Music (N)"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><ellipse cx="6.5" cy="18" rx="2.5" ry="2" fill="currentColor"/><ellipse cx="16.5" cy="16" rx="2.5" ry="2" fill="currentColor"/><path class="off" d="M3 3l18 18"/></svg></button>
 <button id="mute" class="snd" aria-pressed="false" aria-label="Mute all sound" title="Mute all (M)"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path class="on" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="off" d="M17 9.5l5 5M22 9.5l-5 5"/></svg></button>
 <div id="pad">
   <div><button data-k="left" aria-label="Move left">←</button><button data-k="right" aria-label="Move right">→</button></div>
-  <div><button data-k="exit" id="tx" hidden>Exit</button><button data-k="down" aria-label="Drop down">↓</button><button data-k="jump" id="tj">Jump</button></div>
+  <div><button data-k="exit" id="tx" hidden>Exit</button><button data-k="boost" id="tb" aria-label="Boost forward">»</button><button data-k="down" id="td" aria-label="Drop down">↓</button><button data-k="jump" id="tj">Jump</button></div>
 </div>
+<div id="menu" role="dialog" aria-labelledby="menutitle"><h1 id="menutitle"></h1><div id="menutext"></div><div id="choices"></div></div>
 
 <script>
 /* ============================================================
@@ -87,12 +114,15 @@ const MOVE = {
   speed: 380, accel: 2800, airAccel: 1900, friction: 3200,
   gravity: 2200, jump: 860, maxFall: 1100, fastFall: 1.6,
   airJumps: 2, airJump: 760,      // extra jumps before landing (2 makes a triple jump, 0 turns them off), and their power
+  boosts: 2, boostSpeed: 900, boostTime: 0.18,      // forward boosts before landing, their speed, and how long each lasts
   coyote: 0.09, buffer: 0.12      // forgiveness for late and early jump presses
 };
 
 /* How the ship flies. Angles in radians. */
 const FLIGHT = {
   gravity: 320, thrust: 780, topSpeed: 480,
+  homeSpeed: 720,                 // top speed on the flight home
+  hold: 12,                       // how sharply holding shift stops the ship; higher stops it sooner
   turn: 8, turnSpeed: 2.4, turnDrag: 3,
   crashSpeed: 260,                // hitting anything faster than this destroys the ship
   ceiling: 1100,                  // how high it can climb
@@ -116,7 +146,8 @@ function noise(x, seed, smooth) {
   return lerp(hash(i, seed), hash(i + 1, seed), t);
 }
 
-/* ---------- World: endless, built one section at a time ---------- */
+/* ---------- World: built one section at a time. Endless in free flight; the level uses sections 0 to 33 ---------- */
+let mode = 'level';                // 'level' or 'free'
 const SECTION = 1100, sections = new Map();
 function section(i) {
   if (sections.has(i)) return sections.get(i);
@@ -147,7 +178,8 @@ function section(i) {
     if (i === 0 && wx < 330) continue;      // leave room for the ship
     props.push({ x: wx, kind: Math.floor(r() * 4), s: lerp(.7, 1.3, r()), flip: r() < .5 ? -1 : 1 });
   }
-  const s = { i, ground, platforms, props };
+  const s = { i, ground, platforms, props, hazards: [] };
+  if (mode === 'level') shapeSection(s);
   sections.set(i, s);
   return s;
 }
@@ -197,6 +229,7 @@ function noiseHit(type, from, to, dur, vol, delay = 0) {
 const sound = {
   jump(note)   { pluck(note, 1); },
   airJump(note) { pluck(note, .9); noiseHit('bandpass', 2600, 700, .2, .15); },
+  boost(note) { pluck(note, .95); noiseHit('bandpass', 700, 2600, .24, .3); },
   land(k)  { tone('sine', 130, 48, .14, .35 + .45 * k); noiseHit('lowpass', 900, 200, .1, .25 * k); },
   step()   { noiseHit('bandpass', 750 + Math.random() * 300, 400, .06, .9); },
   drop()   { tone('triangle', 420, 210, .12, .55); },
@@ -217,11 +250,21 @@ const sound = {
     noiseHit('lowpass', 3800, 60, 1.7, 1); tone('sine', 140, 26, 1.1, 1); noiseHit('highpass', 2500, 900, .18, .5);
     for (const t of [.45, .65, .9, 1.15]) tone('square', 260 + Math.random() * 380, 170, .09, .07, t);      // wreckage
   },
+  hurt()   { tone('sawtooth', 300, 90, .25, .3); noiseHit('lowpass', 1200, 200, .15, .35); },
+  wrong()  { tone('triangle', 196, 165, .3, .4); tone('triangle', 185, 156, .3, .3, .02); },
+  checkpoint() { [440, 587, 880].forEach((f, i) => tone('triangle', f, f, .25, .25, i * .1)); },
+  part()   { [587, 698, 880, 1175].forEach((f, i) => tone('triangle', f, f, .3, .25, i * .07)); },
+  flareWarn() { for (const d of [0, .5, 1]) tone('triangle', 587, 622, .3, .3, d); },
+  flare()  { noiseHit('bandpass', 500, 1400, 1.3, .7); },
+  storm()  { noiseHit('bandpass', 380, 900, 3.4, .8); },
+  spark()  { noiseHit('highpass', 3000, 5000, .8, .07); },
+  zap()    { noiseHit('highpass', 1500, 300, .3, .5); tone('sine', 110, 35, .5, .6); },
+  thud()   { tone('sine', 110, 40, .2, .5); noiseHit('lowpass', 1000, 150, .2, .4); },
   burst()  { noiseHit('lowpass', 2000, 90, .5, .55); },
   reset()  { [294, 440, 587].forEach((f, i) => tone('triangle', f, f, .22, .28, i * .09)); }
 };
-let engineOn = false;
-function engineSound(on) { if (audio && on !== engineOn) { engineOn = on; engine.gain.setTargetAtTime(on ? .5 : 0, audio.currentTime, on ? .04 : .09); } }
+let engineLevel = 0;
+function engineSound(level) { if (audio && level !== engineLevel) { engineLevel = level; engine.gain.setTargetAtTime(level, audio.currentTime, level ? .04 : .09); } }
 /* ---------- Music: slow generated chords, with a score for each planet ----------
    Every score keeps to the notes of D minor, so the jump notes fit all of them. MIDI notes, the bass first; 60 is middle C.
    seconds: per chord. wave, blur (detune in cents), tone (filter in Hz) and swell (fade-in, seconds) shape the pads.
@@ -435,14 +478,16 @@ addEventListener('keydown', e => {
 });
 
 /* ---------- Input ---------- */
-const keys = { left: false, right: false, down: false, jump: false };
-const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'jump', Space: 'jump', KeyE: 'exit' };
+const keys = { left: false, right: false, down: false, jump: false, boost: false };
+const KEYMAP = { ArrowLeft: 'left', ArrowRight: 'right', ArrowDown: 'down', ArrowUp: 'jump', Space: 'jump', ShiftLeft: 'boost', ShiftRight: 'boost', KeyE: 'exit' };
 const held = new Set();
 function press(k, source) {
+  if (screen !== 'play') return;
   held.add(source);
   if (!keys[k]) {
     if (k === 'exit') exitShip();
     if (k === 'jump') player.buffer = MOVE.buffer;
+    if (k === 'boost' && !player.on && !ship.piloted) player.boostBuffer = MOVE.buffer;
     if (k === 'down' && player.on && !player.on.solid) { sound.drop(); player.dropping = player.on; player.on = null; player.coyote = 0; }
   }
   keys[k] = true;
@@ -450,18 +495,23 @@ function press(k, source) {
 }
 function release(k, source) {
   held.delete(source);
-  if (k === 'jump' && (held.has('Space') || held.has('ArrowUp'))) return;
+  if ([...held].some(other => KEYMAP[other] === k)) return;      // another key for the same action is still down
   keys[k] = ship.lock[k] = false;
   if (k === 'jump' && player.vy < -300) player.vy *= .5;     // short tap, short hop
 }
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
-  if (!k || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!k || screen !== 'play' || e.ctrlKey || e.metaKey || e.altKey) return;
   e.preventDefault();
   if (!e.repeat) press(k, e.code);
 });
-addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) release(k, e.code); });
-addEventListener('blur', () => { held.clear(); for (const k in keys) keys[k] = false; });
+addEventListener('keyup', e => {
+  const k = KEYMAP[e.code]; if (!k) return;
+  if (k === 'boost' && !e.shiftKey) { held.delete('ShiftLeft'); held.delete('ShiftRight'); }      // Windows can report only one release when both were down
+  release(k, e.code);
+});
+function letGo() { held.clear(); for (const k in keys) keys[k] = ship.lock[k] = false; }
+addEventListener('blur', () => { letGo(); if (mode === 'level') pause(); });
 for (const b of document.querySelectorAll('#pad button')) {
   const k = b.dataset.k;
   b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(k, 'pad' + k); });
@@ -472,7 +522,8 @@ for (const b of document.querySelectorAll('#pad button')) {
 const player = {
   x: 230, y: -MOVE.height, px: 230, py: -MOVE.height, vx: 0, vy: 0, face: 1,
   on: null, dropping: null, coyote: 0, buffer: 0, airJumps: MOVE.airJumps,
-  sx: 1, sy: 1, anim: 'idle', animTime: 0, safe: { x: 230, y: -MOVE.height }, step: 0
+  sx: 1, sy: 1, anim: 'idle', animTime: 0, safe: { x: 230, y: -MOVE.height }, step: 0,
+  jet: 0, boost: 0, boostBuffer: 0, boosts: MOVE.boosts, lastNote: null      // jet, boost: time left on the jump and forward rockets
 };
 let veil = 0;                      // fade shown after a fall
 const dust = [];
@@ -484,41 +535,52 @@ function puff(x, y, n, power, color = '#ffc79c', down = 0) {
   });
 }
 function respawn() {
-  Object.assign(player, { x: player.safe.x, y: player.safe.y, px: player.safe.x, py: player.safe.y, vx: 0, vy: 0, on: null, dropping: null });
+  Object.assign(player, { x: player.safe.x, y: player.safe.y, px: player.safe.x, py: player.safe.y, vx: 0, vy: 0, on: null, dropping: null, jet: 0, boost: 0, boostBuffer: 0 });
   veil = 1;
 }
 function updatePlayer(dt) {
   const p = player, w = MOVE.width, h = MOVE.height;
   p.px = p.x; p.py = p.y;
   const dir = keys.right - keys.left;
-  if (dir) { p.face = dir; p.vx = approach(p.vx, dir * MOVE.speed, (p.on ? MOVE.accel : MOVE.airAccel) * dt); }
-  else p.vx = approach(p.vx, 0, (p.on ? MOVE.friction : MOVE.airAccel * .6) * dt);
+  if (dir) { p.face = dir; p.vx = approach(p.vx, dir * MOVE.speed, (p.on ? MOVE.accel * (p.on.ice ? .4 : 1) : MOVE.airAccel) * dt); }
+  else p.vx = approach(p.vx, 0, (p.on ? MOVE.friction * (p.on.ice ? .11 : 1) : MOVE.airAccel * .6) * dt);
 
   p.coyote = p.on ? MOVE.coyote : p.coyote - dt;
-  if (p.on) p.airJumps = MOVE.airJumps;
+  if (p.on) { p.airJumps = MOVE.airJumps; p.boosts = MOVE.boosts; p.boost = 0; }
+  p.jet = Math.max(0, p.jet - dt); p.boostBuffer -= dt;
   p.buffer -= dt;
   if (p.buffer > 0 && p.coyote > 0) {
     p.vy = -MOVE.jump * (keys.jump ? 1 : .6);
     p.buffer = p.coyote = 0; p.on = null;
     p.sx = .78; p.sy = 1.24;
-    puff(p.x + w / 2, p.y + h, 7, 170); sound.jump(noteAt(p.x + w / 2, p.y + h));
+    puff(p.x + w / 2, p.y + h, 7, 170); p.jet = JET; p.boost = 0; sound.jump(p.lastNote = jumpNote(0));
   } else if (p.buffer > 0 && p.airJumps > 0) {      // double and triple jumps, on a burst of thrust
     p.vy = -MOVE.airJump * (keys.jump ? 1 : .6);
     p.buffer = 0; p.airJumps--;
     const nth = MOVE.airJumps - p.airJumps;
     p.sx = .72; p.sy = 1.3; p.animTime = 0;         // restarts the jump animation
-    puff(p.x + w / 2, p.y + h, 12, 200, nth > 1 ? '#ffdf94' : '#7fe0d2', 190); sound.airJump(noteAt(p.x + w / 2, p.y + h, nth * MELODY.airJump));
+    puff(p.x + w / 2, p.y + h, 12, 200, nth > 1 ? '#ffdf94' : '#7fe0d2', 190); p.jet = JET; p.boost = 0; sound.airJump(p.lastNote = jumpNote(nth * MELODY.airJump));
   }
   const g = MOVE.gravity * (keys.down && !p.on ? MOVE.fastFall : 1);
   p.vy = Math.min(p.vy + g * dt, MOVE.maxFall);
+  // Forward boost: level flight for a moment, repeating the last jump's note
+  if (p.boostBuffer > 0 && !p.on && p.boost <= 0 && p.boosts > 0) {
+    p.boost = MOVE.boostTime; p.boosts--; p.boostBuffer = p.jet = p.coyote = 0; p.animTime = 0;
+    p.sx = 1.3; p.sy = .78;
+    puff(p.x + w / 2 - p.face * 26, p.y + h / 2, 10, 180); sound.boost(p.lastNote ?? noteAt(p.x + w / 2, p.y + h));
+  }
+  if (p.boost > 0) {
+    p.boost -= dt; p.vy = 0;
+    p.vx = p.face * (p.boost > 0 ? MOVE.boostSpeed : MOVE.speed * 1.3);      // eases back to running speed
+  }
 
   const near = sectionsBetween(p.x - 100, p.x + w + 100);
   // Sideways, against the cliff walls
-  p.x += p.vx * dt;
+  p.x += (p.vx + (keys.down && p.on ? 0 : gale)) * dt;
   for (const { ground: b } of near)
     if (p.x + w > b.x && p.x < b.x + b.w && p.y + h > b.y + .01) {
       p.x = p.x + w / 2 < b.x + b.w / 2 ? b.x - w : b.x + b.w;
-      p.vx = 0;
+      p.vx = p.boost = 0;
     }
   // Up and down; surfaces only catch the player from above
   const feet = p.y + h, was = p.on, speed = p.vy;
@@ -533,15 +595,15 @@ function updatePlayer(dt) {
     p.sx = 1 + .32 * k; p.sy = 1 - .32 * k;
     puff(p.x + w / 2, p.y + h, Math.round(4 + 8 * k), 240 * k); sound.land(k);
   }
-  if (p.on && p.on.solid)
+  if (p.on && p.on.solid && !nearHazard(p.x + w / 2))
     p.safe = { x: clamp(p.x, p.on.x + 50, p.on.x + p.on.w - 50 - w), y: p.on.y - h };
-  if (p.y > 700) { sound.fall(); respawn(); }
+  if (p.y > 700) { sound.fall(); respawn(); loseHeart(); }
 
   // Squash settles back; holding down on the ground crouches
   const crouch = p.on && keys.down ? .72 : 1, ease = 1 - Math.exp(-14 * dt);
   p.sy = lerp(p.sy, crouch, ease); p.sx = lerp(p.sx, 2 - crouch - (crouch < 1 ? .1 : 0), ease);
 
-  const anim = !p.on && p.coyote <= 0 ? (p.vy < 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 25 ? 'run' : 'idle';
+  const anim = !p.on && p.coyote <= 0 ? (p.vy < 0 || p.boost > 0 ? 'jump' : 'fall') : Math.abs(p.vx) > 25 ? 'run' : 'idle';
   if (anim !== p.anim) { p.anim = anim; p.animTime = 0; } else p.animTime += dt;
   if (anim === 'run' && (p.step += Math.abs(p.vx) * dt) > 95) { p.step = 0; puff(p.x + w / 2 - p.face * 18, p.y + h, 2, 80); sound.step(); }
 }
@@ -585,7 +647,7 @@ function updateStars(dt) {
       if (!left) { d.landed = true; d.t = 0; sparks(d.x, d.y + 10, INSTRUMENTS[d.kind].color, 10); if (Math.abs(d.x - player.x) < W * .7) sound.starLand(); }
     }
     if (walking && Math.abs(player.x + MOVE.width / 2 - d.x) < 40 && Math.abs(player.y + MOVE.height / 2 - d.y) < 42) {
-      setInstrument(d.kind); starColor = INSTRUMENTS[d.kind].color; sparks(d.x, d.y, INSTRUMENTS[d.kind].color, 20); sound.starCatch();
+      setInstrument(d.kind); starColor = INSTRUMENTS[d.kind].color; trip.stars++; sparks(d.x, d.y, INSTRUMENTS[d.kind].color, 20); sound.starCatch();
       return false;
     }
     return (!d.landed || d.t < STARS.stay) && Math.abs(d.x - player.x) < 3000;
@@ -598,7 +660,7 @@ const HULL = [[-74, 70], [-40, -18], [-24, -55], [0, -62], [24, -55], [40, -18],
 const CABIN = [[-40, 32], [-40, -18], [-24, -55], [0, -62], [24, -55], [40, -18], [40, 32]];      // jump into this part to board
 const newShip = () => ({
   x: 105, y: -SHIP_BASE, a: 0, px: 105, py: -SHIP_BASE, pa: 0, vx: 0, vy: 0, va: 0,
-  piloted: false, firing: false, rest: true, touching: false,
+  piloted: false, firing: false, holding: false, rest: true, touching: false,
   lock: {}, out: 0, armed: true
 });
 let ship = newShip(), crash = null;
@@ -629,17 +691,17 @@ function insideHull(pts, x, y) {
 }
 function boardShip() {
   Object.assign(ship, { piloted: true, armed: false, lock: { ...keys } });     // keys held from the jump wait for a fresh press
-  Object.assign(player, { on: null, dropping: null, buffer: 0, vx: 0, vy: 0 });
+  Object.assign(player, { on: null, dropping: null, buffer: 0, boostBuffer: 0, boost: 0, jet: 0, vx: 0, vy: 0 });
   sound.board(); showControls();
 }
 function exitShip() {
   if (!ship.piloted || crash) return;
   const dir = keys.right - keys.left || player.face, g = section(Math.floor(ship.x / SECTION)).ground;
   const x = ship.x - MOVE.width / 2, y = ship.y - 62 - MOVE.height;
-  Object.assign(ship, { piloted: false, firing: false, armed: false, out: 0 });
+  Object.assign(ship, { piloted: false, firing: false, holding: false, armed: false, out: 0 });
   Object.assign(player, {
     x, y, px: x, py: y, vx: ship.vx + dir * 300, vy: Math.min(ship.vy, 0) - 560, face: dir, on: null, dropping: null,
-    coyote: 0, buffer: 0, airJumps: MOVE.airJumps, sx: .75, sy: 1.25,
+    coyote: 0, buffer: 0, airJumps: MOVE.airJumps, boosts: MOVE.boosts, lastNote: null, sx: .75, sy: 1.25,
     safe: { x: clamp(x, g.x + 50, g.x + g.w - 50 - MOVE.width), y: g.y - MOVE.height }
   });
   sound.exit(); showControls();
@@ -647,7 +709,9 @@ function exitShip() {
 const flyHint = document.getElementById('fly'), statusChip = document.getElementById('status');
 function showControls() {
   flyHint.classList.toggle('off', !ship.piloted);
-  document.getElementById('tx').hidden = !ship.piloted;
+  if (ship.piloted) document.getElementById('hint').classList.add('off');
+  document.getElementById('tx').hidden = !ship.piloted; document.getElementById('td').hidden = ship.piloted;
+  const b = document.getElementById('tb'); b.textContent = ship.piloted ? 'Hold' : '»'; b.classList.toggle('word', ship.piloted); b.setAttribute('aria-label', ship.piloted ? 'Hold still in the air' : 'Boost forward');
 }
 function updateShip(dt) {
   const s = ship;
@@ -655,7 +719,8 @@ function updateShip(dt) {
   for (const k in s.lock) if (!keys[k]) s.lock[k] = false;
   const use = k => s.piloted && keys[k] && !s.lock[k];
   const turn = use('right') - use('left');
-  s.firing = use('jump');
+  s.holding = use('boost') && !s.rest && !s.touching;      // floats in place; turning still works, to aim the next burn
+  s.firing = use('jump') && !s.holding;
   if (s.firing) s.rest = false;
   if (!s.rest) {
     const upright = Math.abs(s.a) < .3;
@@ -669,10 +734,12 @@ function updateShip(dt) {
         r: 4 + Math.random() * 5, t: 0, life: .3 + Math.random() * .25, color: '#ffc79c'
       });
     }
-    s.vy += FLIGHT.gravity * dt;
-    if (s.y < -FLIGHT.ceiling) { s.vy += (-FLIGHT.ceiling - s.y) * 6 * dt; s.vy *= Math.exp(-3 * dt); }
+    if (s.holding) { const keep = Math.exp(-FLIGHT.hold * dt); s.vx *= keep; s.vy *= keep; }
+    else s.vy += FLIGHT.gravity * dt;
+    if (!s.holding && s.y < -FLIGHT.ceiling) { s.vy += (-FLIGHT.ceiling - s.y) * 6 * dt; s.vy *= Math.exp(-3 * dt); }
     const v = Math.hypot(s.vx, s.vy);
-    if (v > FLIGHT.topSpeed) { s.vx *= FLIGHT.topSpeed / v; s.vy *= FLIGHT.topSpeed / v; }
+    const top = mode === 'level' ? FLIGHT.homeSpeed : FLIGHT.topSpeed;
+    if (v > top) { s.vx *= top / v; s.vy *= top / v; }
     s.x += s.vx * dt; s.y += s.vy * dt; s.a += s.va * dt;
     if (collideShip(dt) || s.y > 150) return explode();
   }
@@ -680,7 +747,7 @@ function updateShip(dt) {
     Object.assign(player, { x: s.x - MOVE.width / 2, y: s.y - MOVE.height / 2 });
     player.px = player.x; player.py = player.y;
     if (turn) player.face = turn;
-    const fast = Math.hypot(s.vx, s.vy) > FLIGHT.crashSpeed, text = s.rest ? 'Landed' : fast ? 'Too fast to touch down' : 'Safe speed';
+    const fast = Math.hypot(s.vx, s.vy) > FLIGHT.crashSpeed, text = s.rest ? 'Landed' : s.holding ? 'Holding still' : fast ? 'Too fast to touch down' : 'Safe speed';
     if (statusChip.textContent !== text) { statusChip.textContent = text; statusChip.classList.toggle('fast', fast); }
   } else {
     s.out += dt;
@@ -741,7 +808,7 @@ function explode() {
       return { i, x: s.x + dx, y: y + dy, a: s.a, vx: dx * 5 + s.vx * .3 + (Math.random() - .5) * 160, vy: dy * 3 - 330 - Math.random() * 220, va: (Math.random() - .5) * 14 };
     })
   };
-  s.piloted = s.firing = false; showControls();
+  s.piloted = s.firing = s.holding = false; showControls();
   fireball(s.x, y, 60, 420); sound.explode();
 }
 function updateCrash(dt) {
@@ -753,9 +820,9 @@ function updateCrash(dt) {
       if (p.vy > 0 && p.x > b.x && p.x < b.x + b.w && was <= b.y - 10 && p.y > b.y - 10) { p.y = b.y - 10; p.vy *= -.35; p.vx *= .6; p.va *= .4; }
     if (c.t < 1.1 && Math.random() < dt * 14) dust.push({ x: p.x, y: p.y, vx: 0, vy: -40, r: 5 + Math.random() * 5, t: 0, life: .5, color: Math.random() < .5 ? '#f08a5a' : '#4a2c38' });
   }
-  const reset = c.aboard || FLIGHT.resetWhenEmpty;
+  const reset = mode === 'level' || c.aboard || FLIGHT.resetWhenEmpty;
   if (reset) veil = Math.max(veil, clamp((c.t - CRASH_TIME + .5) / .45, 0, 1));
-  if (c.t > CRASH_TIME) { if (reset) resetLevel(); else { ship = newShip(); crash = null; } }
+  if (c.t > CRASH_TIME) { if (mode === 'level') crashedHome(); else if (reset) resetLevel(); else { ship = newShip(); crash = null; } }
 }
 function resetLevel() {
   ship = newShip(); crash = null; dust.length = 0; drops = []; nextDrop = 1.5; setInstrument(0); starColor = null;
@@ -766,8 +833,328 @@ function resetLevel() {
 function update(dt) {
   if (!ship.piloted && !(crash && crash.aboard)) updatePlayer(dt);
   updateEffects(dt); updateStars(dt);
-  if (crash) updateCrash(dt); else updateShip(dt);
+  if (crash) updateCrash(dt); else if (mode === 'free' || finale === 2) updateShip(dt);
+  if (mode === 'level') updateLevel(dt);
 }
+
+/* ============================================================
+   THE LEVEL: Mercury to Neptune on foot, then home by ship.
+   Each planet is four sections long. The first three hold its
+   hazard; the fourth is flat ground with a melody gate.
+   ============================================================ */
+const HEARTS = 3;
+const SAFE_TIME = 1.6;             // seconds without harm after losing a heart
+/* One per planet. tune: stones to play, 0 to 4 from left to right (the notes A C D F G).
+   part: which piece of SHIP_PARTS the gate gives back; 7 is the fuel, which is not drawn on the ship. */
+const TRIALS = [
+  { tune: [2, 3, 4],          part: 0, gives: 'left landing leg',  tip: 'Solar flares burn. When the alarm sounds, get into the shade under a platform.' },
+  { tune: [4, 2, 3],          part: 1, gives: 'right landing leg', tip: 'Jump over the lava, and watch for jets.' },
+  { tune: [2, 4, 3, 2],       part: 4, gives: 'oxygen tank',       tip: 'Old satellites are falling. Stay off the red markers.' },
+  { tune: [0, 2, 3, 2],       part: 5, gives: 'water tank',        tip: 'Dust storms push you back. Hold ↓ on the ground to stand firm.' },
+  { tune: [2, 4, 3, 4, 2],    part: 2, gives: 'engine',            tip: 'Lightning aims for you. Keep moving when the ground glows.' },
+  { tune: [4, 3, 2, 1, 2],    part: 3, gives: 'antenna',           tip: 'Time your run past the circling rocks.' },
+  { tune: [0, 1, 2, 4, 3, 2], part: 6, gives: 'cabin',             tip: 'The ice is slippery. Slow down before the spikes.' },
+  { tune: [2, 3, 4, 2, 1, 2], part: 7, gives: 'fuel',              tip: 'It rains diamonds here. Platforms give you cover.' }
+];
+const STONES = ['#ff6b57', '#ffd95e', '#8be36b', '#6fb4ff', '#d79bff'];
+const STONE_W = 96, LISTEN = 60, FIRST_STONE = 200, STONE_GAP = 120, GATE = 870;      // places inside a gate section
+const LAUNCH = TRIALS.length * 4, HOME = 2 * 4 + 3;      // sections: where the ship is rebuilt, and Earth's landing pad
+const PAD_X = 490, PAD_W = 380;
+const BEAT = .55;                  // seconds per note when a gate plays its tune
+
+let screen = 'title';              // 'title', 'play', 'pause' or 'won'
+const freshTrip = () => ({ planet: 0, open: TRIALS.map(() => false), hearts: HEARTS, lost: 0, stars: 0, time: 0 });
+let trip = freshTrip();
+let finale = 0, buildTime = 0;     // 0: on foot, 1: the ship is coming together, 2: the ship is ready
+let safeFor = 0;                   // time left without harm
+let gale = 0;                      // wind pushing the player, px per second
+let song = null, prize = null;     // the gate being played, and a part on its way to the player
+const planetAt = x => Math.floor(x / STRETCH);
+const middle = () => player.x + MOVE.width / 2;
+const partsFound = () => trip.open.filter(Boolean).length;
+
+function shapeSection(s) {
+  const { i, ground: g } = s, p = Math.floor(i / 4), k = i - p * 4;
+  if (i < 0) return;
+  if (i >= LAUNCH) { s.platforms = []; g.w = i === LAUNCH ? SECTION + 1 : SECTION; if (i > LAUNCH) g.y = section(LAUNCH).ground.y; s.props = s.props.filter(q => q.x < g.x + 200 || q.x > g.x + 700); return; }
+  if (k === 3) { s.platforms = []; s.props = []; g.w = 965; s.gate = p; return; }
+  const r = n => hash(i, 300 + n), put = h => s.hazards.push(h), spots = k === 0 ? [[620, 60]] : [[300, 90], [620, 60]];
+  if (p === 1) spots.forEach(([at, vary], n) => put({ kind: 'lava', x: g.x + at + r(n) * vary, w: lerp(95, 130, r(n + 5)), y: g.y, phase: r(n + 9) * 3.2 }));
+  if (p === 3) g.w = SECTION - 290;            // wider gaps to cross in the wind
+  if (p === 5) spots.forEach(([at, vary], n) => put({ kind: 'rocks', x: g.x + at + 40 + r(n) * vary, w: 0, y: g.y - 105, phase: r(n + 9) * 6.3, turn: r(n + 5) < .5 ? -1 : 1 }));
+  if (p === 6) {
+    g.ice = true; for (const b of s.platforms) b.ice = true;
+    spots.forEach(([at, vary], n) => put({ kind: 'spikes', x: g.x + at + r(n) * vary, w: 66, y: g.y }));
+  }
+  s.props = s.props.filter(q => q.x < g.x + g.w - 50 && !s.hazards.some(h => q.x > h.x - 60 && q.x < h.x + h.w + 60));
+}
+function topAt(x) {                  // the highest surface at x, or null over a gap
+  let y = null;
+  for (const { ground, platforms } of sectionsBetween(x, x)) for (const b of [ground, ...platforms]) if (x > b.x && x < b.x + b.w && (y === null || b.y < y)) y = b.y;
+  return y;
+}
+
+/* ---------- Hearts and checkpoints ---------- */
+const banner = document.getElementById('banner');
+let bannerTime = 0;
+function say(text, seconds = 5) { banner.textContent = text; banner.classList.remove('off'); bannerTime = seconds; }
+function loseHeart() {
+  if (mode !== 'level') return;
+  trip.hearts--; trip.lost++; safeFor = SAFE_TIME;
+  if (trip.hearts > 0) return;
+  trip.hearts = HEARTS;
+  if (finale) return crashedHome(true);
+  toCheckpoint(); say(`Out of hearts. Back to the start of ${PLANETS[Math.min(trip.planet, 7)].name}.`, 4); sound.reset(); save();
+}
+function hurt() {
+  if (safeFor > 0 || mode !== 'level') return;
+  sound.hurt(); sparks(middle(), player.y + 24, '#ff6b57', 12);
+  Object.assign(player, { vx: -player.face * 240, vy: -560, on: null, dropping: null, coyote: 0, buffer: 0, boost: 0, airJumps: MOVE.airJumps });
+  loseHeart();
+}
+function toCheckpoint() {
+  const i = trip.planet, g = section(i * 4).ground;
+  player.safe = { x: i === 0 ? 230 : g.x + 70, y: g.y - MOVE.height };
+  player.face = 1; player.buffer = 0; song = null; threats = []; gale = 0; hazardTime = 0;
+  respawn(); moveCamera(0, true);
+}
+function enterPlanet(i) {
+  trip.planet = i; trip.hearts = HEARTS; save();
+  if (i < TRIALS.length) { sound.checkpoint(); say(`${PLANETS[i].name}. ${TRIALS[i].tip}`, 7); }
+}
+function save() { try { localStorage.setItem('trip', JSON.stringify(trip)); } catch {} }
+function savedTrip() {
+  try { const t = JSON.parse(localStorage.getItem('trip')); return validTrip(t) && (t.planet > 0 || t.open[0]) ? t : null; } catch { return null; }
+}
+const validTrip = t => !!t && Number.isInteger(t.planet) && t.planet >= 0 && t.planet <= TRIALS.length && Array.isArray(t.open) && t.open.length === TRIALS.length && t.open.slice(0, t.planet).every(Boolean) &&
+  Number.isInteger(t.hearts) && t.hearts > 0 && t.hearts <= HEARTS && ['lost', 'stars', 'time'].every(k => Number.isFinite(t[k]));
+
+/* ---------- Melody gates ---------- */
+const stoneNote = k => MELODY.scale[k] + 12;
+// The stone under x: 0 to 4, 'listen', or null
+function stoneAt(x) {
+  if (mode !== 'level' || finale) return null;
+  const s = section(Math.floor(x / SECTION)), at = x - s.ground.x;
+  if (s.gate === undefined) return null;
+  if (at > LISTEN && at < LISTEN + STONE_W) return 'listen';
+  const k = Math.floor((at - FIRST_STONE) / STONE_GAP);
+  return k >= 0 && k < STONES.length && at - FIRST_STONE - k * STONE_GAP < STONE_W ? k : null;
+}
+function jumpNote(extra) {           // a stone always plays its own note; anywhere else, the place decides
+  const x = middle(), k = stoneAt(x);
+  if (typeof k !== 'number') return noteAt(x, player.y + MOVE.height, extra);
+  playStone(k); return stoneNote(k);
+}
+function playStone(k) {
+  if (!song || trip.open[song.i]) return;
+  song.glow[k] = .4;
+  const { tune } = TRIALS[song.i];
+  if (song.phase !== 'play') { song.phase = 'play'; song.got = 0; }
+  if (tune[song.got] !== k) {
+    song.misses++; song.got = 0; song.phase = 'demo'; song.time = -1.1; song.n = -1; sound.wrong();
+    say(song.misses > 1 ? 'Not quite. The crystals will stay lit to help you.' : 'Not quite. Watch and listen again.', 3);
+  } else if (++song.got === tune.length) {
+    trip.open[song.i] = true; song.phase = 'open'; song.time = -.45; song.n = -1; banner.classList.add('off'); save();
+  }
+}
+function ring(k, seconds) {          // sounds a stone without the player
+  song.glow[k] = seconds;
+  if (audio) stopVoice(startVoice(stoneNote(k), .8, INSTRUMENTS[instrument], audio.currentTime), audio.currentTime + seconds * .7);
+}
+function updateSong(dt) {
+  const x = middle(), s = section(Math.floor(x / SECTION));
+  if (s.gate === undefined) { if (song && song.phase !== 'open') song = null; }
+  else if (!trip.open[s.gate] && (!song || song.i !== s.gate)) song = { i: s.gate, phase: 'idle', time: 0, n: -1, got: 0, misses: 0, glow: [0, 0, 0, 0, 0], on: true };
+  if (!song) return;
+  song.glow = song.glow.map(v => Math.max(0, v - dt));
+  const { tune, part, gives } = TRIALS[song.i], demo = () => { song.phase = 'demo'; song.time = -.5; song.n = -1; song.got = 0; };
+  if (song.phase === 'idle' && player.on) { demo(); say('Watch the crystals, then jump on the stones in the same order. The white stone repeats the tune.', 7); }
+  const listening = !!player.on && stoneAt(x) === 'listen';
+  if (listening && !song.on && song.phase === 'play') demo();
+  song.on = listening;
+  if (song.phase !== 'demo' && song.phase !== 'open') return;
+  const beat = song.phase === 'open' ? .24 : BEAT; song.time += dt;
+  const n = Math.floor(song.time / beat);
+  if (n > song.n && n >= 0) { song.n = n; if (n < tune.length) ring(tune[n], beat * .85); }
+  if (n < tune.length) return;
+  if (song.phase === 'demo') { song.phase = 'play'; return; }
+  const g = section(song.i * 4 + 3).ground;
+  prize = { part, x: g.x + GATE + 45, y: g.y - 120, t: 0 }; song = null; sound.part();
+  const left = TRIALS.length - partsFound();
+  say(`You found the ${gives}! ${left ? `${left} ${left === 1 ? 'part' : 'parts'} to go.` : 'That is every part. Your ship is just ahead.'}`, 5);
+}
+
+/* ---------- Hazards ---------- */
+let threats = [], hazardZone = -1, hazardTime = 0, nextThreat = 0;      // threats: satellites and lightning
+const LANE = 170, FLARE = { every: 6.5, warn: 2, burn: 4.4, end: 5.6 }, STORM = { every: 7, from: 3.2, to: 6.2 };
+function nearHazard(x) { return mode === 'level' && section(Math.floor(x / SECTION)).hazards.some(h => h.kind !== 'rocks' ? x > h.x - 70 && x < h.x + h.w + 70 : Math.abs(x - h.x) < 130); }
+// The planet whose hazard is active here. The start of each planet and its gate are safe
+function zoneAt(x) { const i = planetAt(x), at = x - i * STRETCH; return finale || i < 0 || i >= TRIALS.length || at < 320 || at > SECTION * 3 - 60 ? -1 : i; }
+const sheltered = () => sectionsBetween(player.x, player.x + MOVE.width).some(s => s.platforms.some(b => middle() > b.x && middle() < b.x + b.w && b.y < player.y + 10));
+const touches = (x, y, r) => Math.hypot(x - clamp(x, player.x + 4, player.x + MOVE.width - 4), y - clamp(y, player.y + 4, player.y + MOVE.height)) < r;
+const jet = h => { const c = (trip.time + h.phase) % 3.2; return c > 2.3 && c < 3 ? 170 * Math.sin((c - 2.3) / .7 * Math.PI) ** .5 : c > 1.6 && c <= 2.3 ? -1 : 0; };      // height; -1 is the warning
+const rocksOf = h => [0, .42, .84].map((d, n) => { const a = h.phase + (trip.time * 6.283 / 3.2 - d) * h.turn; return [h.x + Math.cos(a) * 78, h.y + Math.sin(a) * 78, 17 - n * 3]; });
+function diamond(lane) {             // [x, y, where it lands]
+  const x = (lane + .5) * LANE, land = topAt(x) ?? 720, top = -820, t = (trip.time + hash(lane, 71) * 2.6) % 2.6;
+  return [x, top + t * 480 + 40, land];
+}
+function updateHazards(dt) {
+  const x = middle(), z = zoneAt(x), p = player;
+  if (z !== hazardZone) { hazardZone = z; hazardTime = 0; nextThreat = 1; threats = []; }
+  const was = hazardTime; hazardTime += dt;
+  const passes = (at, every) => was % every < at && hazardTime % every >= at;
+  gale = 0;
+  if (z === 0) {
+    const t = hazardTime % FLARE.every;
+    if (passes(FLARE.warn, FLARE.every)) sound.flareWarn();
+    if (passes(FLARE.burn, FLARE.every)) sound.flare();
+    if (t > FLARE.burn + .15 && t < FLARE.end && !sheltered()) hurt();
+  }
+  if (z === 3) {
+    if (passes(STORM.from - .5, STORM.every)) sound.storm();
+    gale = -190 * stormNow();
+  }
+  if ((z === 2 || z === 4) && (nextThreat -= dt) <= 0) {
+    nextThreat = z === 2 ? 1.5 : 2.3;
+    const at = x + p.vx * (z === 2 ? .9 : .7) + (z === 2 ? (Math.random() - .5) * 420 : 0), y = topAt(at);
+    if (y !== null && zoneAt(at) === z) { threats.push({ bolt: z === 4, x: at, y, t: 0, hit: z === 2 ? 1.25 : 1 }); if (z === 4) sound.spark(); }
+  }
+  for (const q of threats) {
+    const before = q.t; q.t += dt;
+    const struck = before < q.hit && q.t >= q.hit;
+    if (q.bolt) {
+      if (struck) sound.zap();
+      if (q.t >= q.hit && q.t < q.hit + .2 && Math.abs(x - q.x) < 44 && p.y < q.y) hurt();
+    } else {
+      if (q.t < q.hit && touches(q.x, satelliteY(q), 24)) hurt();
+      if (struck) { sound.thud(); sparks(q.x, q.y - 8, '#f7a24f', 14); if (touches(q.x, q.y - 15, 42)) hurt(); }
+    }
+  }
+  threats = threats.filter(q => q.t < q.hit + .35);
+  for (const s of sectionsBetween(p.x - 120, p.x + 160)) for (const h of s.hazards) {
+    if (finale) break;
+    const feet = p.y + MOVE.height;
+    if (h.kind === 'lava') {
+      if (x > h.x + 4 && x < h.x + h.w - 4 && feet > h.y - 2 && feet < h.y + 12) hurt();
+      const up = jet(h); if (up > 0 && Math.abs(x - h.x - h.w / 2) < 34 && feet > h.y - up) hurt();
+    } else if (h.kind === 'spikes') { if (p.x + 38 > h.x + 6 && p.x + 6 < h.x + h.w - 6 && feet > h.y - 24 && feet < h.y + 12) hurt(); }
+    else if (rocksOf(h).some(([rx, ry, r]) => touches(rx, ry, r))) hurt();
+  }
+  if (z === 7) for (let n = Math.floor((p.x - 20) / LANE); n <= (p.x + 70) / LANE; n++) {
+    const [dx, dy, land] = diamond(n); if (zoneAt(dx) === 7 && dy < land - 6 && touches(dx, dy, 12)) hurt();
+  }
+}
+const satelliteY = q => q.y - 15 - Math.max(0, q.hit - q.t) * 900;
+function stormNow() { const t = hazardTime % STORM.every; return hazardZone === 3 ? smooth((t - STORM.from) / .6) * (1 - smooth((t - STORM.to) / .6)) : 0; }
+
+/* ---------- The level, step by step ---------- */
+function updateLevel(dt) {
+  trip.time += dt; safeFor = Math.max(0, safeFor - dt);
+  if (bannerTime > 0 && (bannerTime -= dt) <= 0) banner.classList.add('off');
+  if (prize && (prize.t += dt) > 1.1) { sparks(middle(), player.y, '#ffd95e', 14); prize = null; }
+  if (finale === 2) flyHome();
+  if (ship.piloted || crash) return;
+  const p = player, i = planetAt(middle());
+  p.x = clamp(p.x, 20, (LAUNCH + 2) * SECTION - 100);
+  if (i < TRIALS.length && !finale && !(trip.open[i] && (!song || song.phase !== 'open'))) {      // a shut gate reaches the sky
+    const edge = section(i * 4 + 3).ground.x + GATE - 14 - MOVE.width;
+    if (p.x > edge) { p.x = edge; p.vx = Math.min(p.vx, 0); }
+  }
+  if (!finale && i > trip.planet && p.on && p.on.solid) enterPlanet(i);
+  if (!finale) { updateSong(dt); updateHazards(dt); }
+  if (!finale && trip.planet === LAUNCH / 4 && middle() > LAUNCH * SECTION + 130) { finale = 1; buildTime = 0; gale = 0; say('Stand back. Your ship is coming together.', 4); }
+  if (finale === 1) {
+    const before = buildTime; buildTime += dt;
+    SHIP_PARTS.forEach((_, n) => { const at = .9 + n * .35; if (before < at && buildTime >= at) sound.clang(.7); });
+    if (buildTime > 3.9) { finale = 2; parkShip(LAUNCH); say('Jump into your ship and fly home to Earth.', 7); sound.part(); }
+  }
+}
+function parkShip(i) {
+  const g = section(i).ground;
+  ship = newShip(); ship.x = ship.px = g.x + PAD_X; ship.y = ship.py = g.y - SHIP_BASE;
+}
+const homeSign = document.getElementById('home');
+let told = false;
+function flyHome() {
+  const s = ship, g = section(HOME).ground, away = s.x - g.x - PAD_X;
+  if (s.x < 150 || s.x > (LAUNCH + 2) * SECTION - 150) { s.x = clamp(s.x, 150, (LAUNCH + 2) * SECTION - 150); s.vx *= -.3; }
+  if (s.piloted && !told) { told = true; say('Head left to Earth. Slow down, then land on the glowing pad.', 7); }
+  const m = Math.round(Math.abs(away) / 100) * 10, text = Math.abs(away) < PAD_W / 2 ? 'Earth is below you' : `Earth ${away > 0 ? '←' : '→'} ${m.toLocaleString('en')} m`;
+  if (homeSign.textContent !== text) homeSign.textContent = text;
+  if (!crash && s.piloted && s.rest && Math.abs(away) < PAD_W / 2 && Math.abs(s.y + SHIP_BASE - g.y) < 3) win();
+}
+// After a crash on the way home, try again from the last planet passed
+function crashedHome(spared) {
+  const i = clamp(planetAt(crash ? crash.x : ship.x), 3, TRIALS.length);
+  if (!spared) { trip.lost++; if (--trip.hearts <= 0) trip.hearts = HEARTS; }
+  crash = null; dust.length = 0; parkShip(i === TRIALS.length ? LAUNCH : i * 4 + 3);
+  Object.assign(ship, { piloted: true, armed: false, lock: { ...keys } });
+  player.safe = { x: ship.x - 22, y: ship.y - 24 }; respawn(); showControls(); moveCamera(0, true); sound.reset();
+  say(`Try again from ${PLANETS[Math.min(i, 7)].name}.`, 4);
+}
+
+/* ---------- Screens ---------- */
+const menu = document.getElementById('menu'), choices = document.getElementById('choices');
+const clockText = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function bestTime() { try { const v = parseFloat(localStorage.getItem('bestTime')); return v > 0 ? v : null; } catch { return null; } }
+function showMenu(title, text, buttons) {      // text is written here in the code, never by players
+  document.getElementById('menutitle').textContent = title; document.getElementById('menutext').innerHTML = text;
+  choices.replaceChildren(...buttons.map(([label, go]) => { const b = document.createElement('button'); b.textContent = label; b.addEventListener('click', go); return b; }));
+  menu.hidden = false; document.body.classList.add('menu'); choices.firstChild.focus();
+}
+function play() { screen = 'play'; menu.hidden = true; document.body.classList.remove('menu'); canvas.focus(); }
+function setMode(m) {
+  player.lastNote = null;
+  mode = m; document.body.classList.toggle('level', m === 'level'); sections.clear();
+  letGo(); finale = 0; safeFor = gale = 0; threats = []; hazardZone = -1; song = prize = null; told = false; bannerTime = 0; banner.classList.add('off');
+  ship = newShip(); crash = null; dust.length = 0; drops = []; nextDrop = 1.5; setInstrument(0); starColor = null;
+  document.getElementById('hint').classList.remove('off'); showControls();
+}
+function startLevel(from) {
+  trip = validTrip(from) ? JSON.parse(JSON.stringify(from)) : freshTrip();
+  setMode('level'); toCheckpoint(); veil = 0; play();
+  const i = trip.planet; if (i < TRIALS.length) say(`${PLANETS[i].name}. ${TRIALS[i].tip}`, 9);
+}
+function startFree() { setMode('free'); resetLevel(); veil = 0; play(); }
+function toTitle() {
+  const saved = savedTrip(), best = bestTime();
+  trip = freshTrip(); setMode('level'); toCheckpoint(); veil = 0; screen = 'title';
+  showMenu('Alien planet platformer', `<p>Your ship broke up over Mercury. Cross all eight planets, play the melody at each gate to win back its parts, then fly home to Earth.</p>${best ? `<p>Best time: ${clockText(best)}</p>` : ''}`, [
+    ...(saved ? [[`Continue from ${PLANETS[Math.min(saved.planet, 7)].name}`, () => startLevel(saved)]] : []),
+    [saved ? 'New game' : 'Play', () => startLevel()], ['Free flight', startFree]]);
+}
+function pause() {
+  if (screen !== 'play') return;
+  letGo(); screen = 'pause';
+  showMenu('Paused', `<dl><dt>← →</dt><dd>Move</dd><dt>Space</dt><dd>Jump, up to three times</dd><dt>Shift</dt><dd>Boost forward in the air, repeating your last note</dd><dt>↓</dt><dd>Drop through a platform</dd><dt>Shift, in the ship</dt><dd>Hold still in the air</dd><dt>E</dt><dd>Get out of the ship</dd><dt>N, M</dt><dd>Music, all sound</dd></dl>`,
+    [['Resume', play], ['Quit to title', () => { if (mode === 'level') save(); toTitle(); }]]);
+}
+function win() {
+  const best = bestTime(), record = !best || trip.time < best;
+  screen = 'won'; letGo(); ship.firing = false;
+  try { if (record) localStorage.setItem('bestTime', trip.time); localStorage.removeItem('trip'); } catch {}
+  party = 0; partyNote = -1;
+  showMenu('Home safe', `<p>${record && best ? 'You landed on Earth with a new best time.' : 'You rebuilt your ship and landed on Earth.'}</p><dl><dt>Time</dt><dd>${clockText(trip.time)}</dd>${best ? `<dt>Best time</dt><dd>${clockText(Math.min(best, trip.time))}</dd>` : ''}<dt>Stars caught</dt><dd>${trip.stars}</dd><dt>Hearts lost</dt><dd>${trip.lost}</dd></dl>`,
+    [['Play again', () => startLevel()], ['Free flight', startFree], ['Title screen', toTitle]]);
+}
+let party = 0, partyNote = -1;
+const ANTHEM = TRIALS.flatMap(t => t.tune);      // the ending plays every gate's tune in order
+function celebrate(dt) {
+  party += dt; const n = Math.floor((party - .5) / .24);
+  if (n <= partyNote || n < 0 || n >= ANTHEM.length) return;
+  partyNote = n; const k = ANTHEM[n];
+  if (audio) stopVoice(startVoice(stoneNote(k), .6, INSTRUMENTS[instrument], audio.currentTime), audio.currentTime + .2);
+  sparks(ship.x + (k - 2) * 170, ship.y - 170 - hash(n, 81) * 160, STONES[k], 16);
+}
+document.getElementById('pause').addEventListener('click', pause);
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyP' || e.code === 'Escape') { if (screen === 'pause') play(); else pause(); }
+  else if (!menu.hidden && e.code.startsWith('Arrow')) {
+    const all = [...choices.children], step = e.code === 'ArrowRight' || e.code === 'ArrowDown' ? 1 : -1;
+    all[(all.indexOf(document.activeElement) + step + all.length) % all.length].focus(); e.preventDefault();
+  }
+});
 
 /* ---------- Camera and canvas size ---------- */
 let W = 1280, H = 720, scale = 1;
@@ -894,7 +1281,7 @@ const palettes = PLANETS.map(p => p.colors.map(rgb));
 const hex = v => '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
 // Which planet the camera is at. up: 1 when it is high in the sky, 0 when it is below the horizon
 function whereabouts() {
-  const pos = Math.max(0, (cam.x + W / 2 - cam.look) / STRETCH), i = Math.floor(pos), u = pos - i, n = PLANETS.length;
+  const pos = clamp((cam.x + W / 2 - cam.look) / STRETCH, 0, mode === 'level' ? 7.87 : Infinity), i = Math.floor(pos), u = pos - i, n = PLANETS.length;
   const near = i === 0 && u < .5 ? 1 : Math.min(u, 1 - u) / .12;
   const next = u > .5 ? i + 1 : i, mix = next === 0 ? 1 : smooth((pos - next + .12) / .24);       // colours blend across each border
   const from = palettes[(Math.max(next, 1) - 1) % n], to = palettes[next % n];
@@ -986,15 +1373,15 @@ function drawGround(g) {
   ctx.save();
   ctx.beginPath(); ctx.moveTo(x, bottom); ctx.lineTo(x, y + 12); ctx.quadraticCurveTo(x, y, x + 12, y);
   ctx.lineTo(x + w - 12, y); ctx.quadraticCurveTo(x + w, y, x + w, y + 12); ctx.lineTo(x + w, bottom); ctx.closePath(); ctx.clip();
-  ctx.fillStyle = gradient(y, y + 320, '#4d1f2e', '#25101d'); ctx.fillRect(x, y, w, bottom - y);
+  ctx.fillStyle = g.ice ? gradient(y, y + 320, '#2d5a6b', '#142a38') : gradient(y, y + 320, '#4d1f2e', '#25101d'); ctx.fillRect(x, y, w, bottom - y);
   for (let k = 0; k < 9; k++) {      // buried stones
     const s = Math.round(x) + k, bx = x + hash(s, 51) * w, by = y + 60 + hash(s, 52) * 190, r = 12 + hash(s, 53) * 26;
-    blob(bx, by, r, r * .55, '#341624'); blob(bx + 3, by - 3, r * .8, r * .36, '#612a37');
+    blob(bx, by, r, r * .55, g.ice ? '#1b3a4a' : '#341624'); blob(bx + 3, by - 3, r * .8, r * .36, g.ice ? '#457c8c' : '#612a37');
   }
-  ctx.fillStyle = '#c9583f'; ctx.beginPath(); ctx.moveTo(x, y);      // sunlit crust
+  ctx.fillStyle = g.ice ? '#a9e2ec' : '#c9583f'; ctx.beginPath(); ctx.moveTo(x, y);      // sunlit crust
   for (let q = 0; q <= w + 30; q += 30) ctx.lineTo(x + q, y + 15 + 13 * noise((x + q) / 55, 54, true));
   ctx.lineTo(x + w + 30, y); ctx.fill();
-  ctx.fillStyle = '#ffb27d'; ctx.fillRect(x, y, w, 5);
+  ctx.fillStyle = g.ice ? '#f4ffff' : '#ffb27d'; ctx.fillRect(x, y, w, 5);
   ctx.fillStyle = '#f08a5a66'; ctx.fillRect(x + w - 5, y, 5, bottom - y);
   ctx.restore();
 }
@@ -1003,8 +1390,8 @@ function drawPlatform(b, t) {
   const under = k => { ctx.beginPath(); ctx.moveTo(x + 4, y); ctx.quadraticCurveTo(x - 4, y + 16, x + w * .16, y + 20 * k); ctx.quadraticCurveTo(m - w * .12, y + d * .7 * k, m, y + d * k); ctx.quadraticCurveTo(m + w * .16, y + d * .55 * k, x + w * .87, y + 20 * k); ctx.quadraticCurveTo(x + w + 4, y + 16, x + w - 4, y); ctx.fill(); };
   ctx.fillStyle = '#3a1826'; under(1);
   ctx.fillStyle = '#7d3340'; under(.62);
-  ctx.fillStyle = '#c9583f'; ctx.beginPath(); ctx.roundRect(x, y, w, 13, 6); ctx.fill();
-  ctx.fillStyle = '#ffb27d'; ctx.beginPath(); ctx.roundRect(x, y, w, 5, 3); ctx.fill();
+  ctx.fillStyle = b.ice ? '#a9e2ec' : '#c9583f'; ctx.beginPath(); ctx.roundRect(x, y, w, 13, 6); ctx.fill();
+  ctx.fillStyle = b.ice ? '#f4ffff' : '#ffb27d'; ctx.beginPath(); ctx.roundRect(x, y, w, 5, 3); ctx.fill();
   // The crystal that holds it up
   const bob = calm ? 0 : Math.sin(t * 2 + seed) * 2.5;
   ctx.fillStyle = '#7fe0d2'; ctx.beginPath(); ctx.moveTo(m, y + d + 24 + bob); ctx.lineTo(m - 7, y + d + 9 + bob); ctx.lineTo(m, y + d - 1 + bob); ctx.lineTo(m + 7, y + d + 9 + bob); ctx.fill();
@@ -1050,6 +1437,7 @@ function drawShip(t, mix) {
       ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-w, -17); ctx.quadraticCurveTo(-w, -17 + l * k * .5, 0, -17 + l * k); ctx.quadraticCurveTo(w, -17 + l * k * .5, w, -17); ctx.fill();
     }
   }
+  if (ship.holding) for (const side of [-1, 1]) rocket(side * 34, -34, 0, 7, 26);
   for (const [, , draw] of SHIP_PARTS) draw();
   ctx.restore();
 }
@@ -1084,6 +1472,171 @@ function drawDrops(t) {
   ctx.globalAlpha = 1;
 }
 
+/* ---------- Drawing the level: gates, hazards, weather and the hearts panel ---------- */
+function glyph(k, x, y, r, color) {  // each stone's symbol, so colour is never the only clue
+  ctx.fillStyle = color; ctx.beginPath();
+  if (k === 0) { ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * .8); ctx.lineTo(x - r, y + r * .8); }
+  if (k === 1) ctx.arc(x, y, r * .9, 0, 7);
+  if (k === 2) ctx.rect(x - r * .8, y - r * .8, r * 1.6, r * 1.6);
+  if (k === 3) { ctx.moveTo(x, y - r * 1.1); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.1); ctx.lineTo(x - r, y); }
+  if (k === 4) { const a = r * .34; ctx.rect(x - a, y - r, a * 2, r * 2); ctx.rect(x - r, y - a, r * 2, a * 2); }
+  ctx.fill();
+}
+function drawGate(s, t) {
+  const { x, y } = s.ground, i = s.gate, { tune, part } = TRIALS[i], now = song && song.i === i ? song : null, open = trip.open[i] && !now;
+  const slab = (sx, color, lit) => {
+    if (lit) { ctx.fillStyle = gradient(y - 130, y, color + '00', color + '80'); ctx.fillRect(sx, y - 130, STONE_W, 130); }
+    ctx.fillStyle = '#25101d'; ctx.beginPath(); ctx.roundRect(sx - 3, y - 3, STONE_W + 6, 62, 8); ctx.fill();
+    ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(sx, y - 5, STONE_W, 12, 5); ctx.fill();
+  };
+  slab(x + LISTEN, '#fdf1e4', false);
+  ctx.strokeStyle = '#fdf1e4'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';      // an ear-catching sound mark
+  for (const r of [7, 14, 21]) { ctx.beginPath(); ctx.arc(x + LISTEN + STONE_W / 2 - 9, y + 32, r, -.8, .8); ctx.stroke(); }
+  STONES.forEach((c, k) => { const sx = x + FIRST_STONE + k * STONE_GAP; slab(sx, c, now && now.glow[k] > 0); glyph(k, sx + STONE_W / 2, y + 32, 15, c); });
+  // Crystals, one for each note of the tune
+  const half = tune.length * 39 + 16, mid = now ? clamp(x + FIRST_STONE + (STONE_GAP * 4 + STONE_W) / 2, cam.x + half, cam.x + W - half) : x + FIRST_STONE + (STONE_GAP * 4 + STONE_W) / 2;      // kept on screen while playing
+  tune.forEach((k, n) => {
+    const cx = mid + (n - (tune.length - 1) / 2) * 78, cy = y - 205 + (calm ? 0 : Math.sin(t * 1.8 + n) * 4);
+    const lit = open || (now && (now.phase === 'open' || (now.phase === 'demo' && now.n === n && now.glow[k] > 0) || (now.phase === 'play' && n < now.got)));
+    const help = !lit && now && now.misses > 1, r = lit ? 33 : 29;
+    if (lit) blob(cx, cy, 46, 46, STONES[k] + '40');
+    ctx.beginPath(); for (let a = 0; a < 6; a++) ctx.lineTo(cx + Math.sin(a * Math.PI / 3) * r, cy - Math.cos(a * Math.PI / 3) * r); ctx.closePath();
+    ctx.fillStyle = lit ? STONES[k] : '#12232e'; ctx.fill(); ctx.strokeStyle = lit ? '#fdf1e4' : '#8aa3a8'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+    if (lit || help) glyph(k, cx, cy, 13, lit ? '#12232e' : STONES[k]);
+  });
+  // The gate itself
+  const gx = x + GATE, fade = open ? 0 : now && now.phase === 'open' ? clamp(1 - now.time / (tune.length * .24), 0, 1) : 1;
+  if (fade) {
+    const g = ctx.createLinearGradient(gx - 16, 0, gx + 16, 0); g.addColorStop(0, '#7fe0d200'); g.addColorStop(.5, '#c8fff4'); g.addColorStop(1, '#7fe0d200');
+    ctx.globalAlpha = fade * .85; ctx.fillStyle = g; ctx.fillRect(gx - 16, cam.y - 10, 32, y - cam.y + 10); ctx.globalAlpha = 1;
+  }
+  ctx.fillStyle = '#4c5a62'; ctx.beginPath(); ctx.moveTo(gx - 30, y + 2); ctx.lineTo(gx - 20, y - 34); ctx.lineTo(gx + 20, y - 34); ctx.lineTo(gx + 30, y + 2); ctx.fill();
+  ctx.fillStyle = '#a9b8b6'; ctx.fillRect(gx - 20, y - 38, 40, 7); blob(gx, y - 16, 7, 7, open ? '#8be36b' : '#ff6b57');
+  if (!trip.open[i] || now) drawPart(part, gx + 50, y - 120 + (calm ? 0 : Math.sin(t * 2) * 5), .62);
+}
+function drawFuel(x, y, s) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+  ctx.fillStyle = '#4c5a62'; ctx.beginPath(); ctx.roundRect(-9, -32, 18, 10, 3); ctx.fill(); ctx.fillStyle = '#8be36b'; ctx.beginPath(); ctx.roundRect(-18, -25, 36, 52, 7); ctx.fill();
+  ctx.fillStyle = '#12232e'; ctx.beginPath(); ctx.moveTo(4, -17); ctx.lineTo(-10, 4); ctx.lineTo(-1, 4); ctx.lineTo(-4, 20); ctx.lineTo(10, -2); ctx.lineTo(1, -2); ctx.fill(); ctx.restore();
+}
+function drawPart(k, x, y, s) {      // one ship part, centred on x, y
+  blob(x, y, 42, 42, '#ffe9a638');
+  if (k === 7) return drawFuel(x, y, s);
+  const [ox, oy, draw] = SHIP_PARTS[k]; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.translate(-ox, -oy); draw(); ctx.restore();
+}
+function drawWreck(y, t) {
+  blob(100, y + 2, 92, 15, '#25101d'); blob(100, y, 66, 8, '#12101a');
+  for (const [x, a, w, h, c] of [[52, -.5, 58, 11, '#6f7f83'], [140, .7, 48, 10, '#a9b8b6'], [102, -.15, 42, 24, '#4c5a62'], [84, 1.15, 34, 8, '#c4902f']]) {
+    ctx.save(); ctx.translate(x, y - 11); ctx.rotate(a); ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 4); ctx.fill(); ctx.restore();
+  }
+  for (let n = 0; n < 4; n++) { const k = calm ? (n + .5) / 4 : (t * .16 + n / 4) % 1; ctx.globalAlpha = .4 * (1 - k); blob(104 + k * 34 + Math.sin(n * 5) * 8, y - 28 - k * 150, 9 + k * 20, 9 + k * 20, '#8a8088'); }
+  ctx.globalAlpha = 1;
+}
+function drawBeacon(x, y, on) {
+  ctx.fillStyle = '#4c5a62'; ctx.fillRect(x - 3, y - 96, 6, 97); blob(x, y, 16, 5, '#4c5a62');
+  ctx.fillStyle = on ? '#8be36b' : '#8aa3a8'; ctx.beginPath(); ctx.moveTo(x + 3, y - 96); ctx.lineTo(x + 50, y - 80); ctx.lineTo(x + 3, y - 64); ctx.fill();
+}
+function drawLevel(seen, t) {        // behind the platforms
+  const flare = flareNow();
+  for (const s of seen) {
+    const { ground: g } = s, i = s.i / 4;
+    if (s.i === 0) drawWreck(g.y, t);
+    else if (Number.isInteger(i) && i > 0 && i <= 8) drawBeacon(g.x + 40, g.y, trip.planet >= i);
+    if (s.gate !== undefined && !finale) drawGate(s, t);
+    if (finale && s.i === HOME) {
+      const x = g.x + PAD_X - PAD_W / 2;
+      ctx.fillStyle = gradient(g.y - 700, g.y, '#8be36b00', '#8be36b59'); ctx.fillRect(x, g.y - 700, PAD_W, 700);
+      ctx.fillStyle = '#4c5a62'; ctx.fillRect(x - 10, g.y - 2, PAD_W + 20, 18); ctx.fillStyle = '#8be36b'; ctx.fillRect(x, g.y - 2, PAD_W, 6);
+    }
+    if (!finale) for (const h of s.hazards) {
+      if (h.kind === 'lava') {
+        const up = jet(h), c = h.x + h.w / 2, sway = calm ? 0 : Math.sin(t * 2 + h.phase) * 2;
+        blob(c, h.y, h.w * .7, 26, '#ff7a3030');
+        ctx.fillStyle = '#25101d'; ctx.beginPath(); ctx.roundRect(h.x - 5, h.y - 1, h.w + 10, 34, 12); ctx.fill();
+        ctx.fillStyle = '#e8432c'; ctx.beginPath(); ctx.roundRect(h.x, h.y - 2, h.w, 28, 10); ctx.fill();
+        ctx.fillStyle = '#ffb13d'; ctx.beginPath(); ctx.roundRect(h.x, h.y - 3, h.w, 9, 5); ctx.fill(); blob(c + sway * 4, h.y + 13, h.w * .24, 4, '#ff8a3a');
+        if (up < 0) for (const d of [-16, 0, 16]) blob(c + d, h.y - 6 - Math.abs(Math.sin(trip.time * 9 + d)) * 12, 7, 7, '#ffdf94');
+        if (up > 0) for (const [w, k, col] of [[20, 1, '#e8432c'], [13, .88, '#ff8a3a'], [6, .7, '#ffe9a6']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.roundRect(c - w, h.y - up * k, w * 2, up * k + 4, [w, w, 0, 0]); ctx.fill(); }
+      } else if (h.kind === 'spikes') for (const [dx, tall] of [[0, 27], [22, 36], [44, 30]]) {
+        const x = h.x + dx; ctx.fillStyle = '#4c93a8'; ctx.beginPath(); ctx.moveTo(x, h.y + 2); ctx.lineTo(x + 11, h.y - tall); ctx.lineTo(x + 22, h.y + 2); ctx.fill();
+        ctx.fillStyle = '#e8ffff'; ctx.beginPath(); ctx.moveTo(x + 11, h.y + 2); ctx.lineTo(x + 11, h.y - tall); ctx.lineTo(x + 22, h.y + 2); ctx.fill();
+      }
+    }
+    if (flare.on) for (const b of s.platforms) {      // shade that protects from the flare
+      const end = Math.max(b.y + 60, topUnder(b)); ctx.fillStyle = '#0f2a44b0'; ctx.fillRect(b.x, b.y + 8, b.w, end - b.y - 8);
+    }
+  }
+  if (finale === 1) {                // the parts fly in and take their places
+    const g = section(LAUNCH).ground;
+    SHIP_PARTS.forEach(([ox, oy, draw], n) => {
+      const k = smooth((buildTime - .1 - n * .35) / .8); if (k <= 0) return;
+      ctx.save(); ctx.translate(lerp(middle(), g.x + PAD_X + ox, k), lerp(player.y, g.y + oy, k) - Math.sin(k * Math.PI) * 150); ctx.rotate((1 - k) * 5); ctx.translate(-ox, -oy); draw(); ctx.restore();
+    });
+  }
+}
+function topUnder(b) { const g = section(Math.floor((b.x + b.w / 2) / SECTION)).ground; return g.y; }
+function flareNow() {                // on: alarm or flare; glow: strength of the light
+  const t = hazardTime % FLARE.every; if (hazardZone !== 0) return { on: false, glow: 0 };
+  return { on: t > FLARE.warn && t < FLARE.end, glow: smooth((t - FLARE.warn) / 2.4) * .35 * (t < FLARE.end ? 1 : 0) + smooth((t - FLARE.burn) / .15) * .65 * (1 - smooth((t - FLARE.end) / .3)) };
+}
+function drawThreats(seen, t) {      // in front of the platforms
+  if (!finale) for (const s of seen) for (const h of s.hazards) if (h.kind === 'rocks') {
+    ctx.strokeStyle = '#ecd6a359'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(h.x, h.y, 78, 0, 7); ctx.stroke(); blob(h.x, h.y, 7, 7, '#ecd6a3');
+    for (const [x, y, r] of rocksOf(h)) { blob(x, y, r + 2, r + 2, '#3a1826'); blob(x, y, r, r, '#c9ae7c'); blob(x - r * .25, y - r * .3, r * .5, r * .4, '#f5e3b4'); }
+  }
+  for (const q of threats) {
+    const k = clamp(q.t / q.hit, 0, 1);
+    if (q.bolt) {
+      if (q.t < q.hit) { ctx.fillStyle = gradient(q.y - 420, q.y, '#ffe86000', '#ffe860'); ctx.globalAlpha = .15 + .45 * k; ctx.fillRect(q.x - 42, q.y - 420, 84, 420); ctx.globalAlpha = 1; blob(q.x, q.y + 2, 48, 7, '#ffe860'); }
+      else { const top = cam.y - 20, n = 9; ctx.globalAlpha = clamp(1 - (q.t - q.hit) / .35, 0, 1); ctx.lineJoin = 'round'; for (const [w, c] of [[22, '#ffe86070'], [9, '#fffbe0']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (let j = 0; j <= n; j++) ctx.lineTo(q.x + (j === n ? 0 : (hash(j + Math.floor(q.x), 91) - .5) * 70), lerp(top, q.y, j / n)); ctx.stroke(); } ctx.globalAlpha = 1; }
+    } else if (q.t < q.hit) {
+      ctx.strokeStyle = '#ff4a3a'; ctx.lineWidth = 5; ctx.beginPath(); ctx.ellipse(q.x, q.y + 1, lerp(70, 44, k), 9, 0, 0, 7); ctx.stroke(); blob(q.x, q.y + 1, 44 * k, 7 * k, '#ff4a3a99');
+      const y = satelliteY(q); ctx.save(); ctx.translate(q.x, y);
+      ctx.fillStyle = gradient(-120, 0, '#f7a24f00', '#f7a24fcc'); ctx.beginPath(); ctx.moveTo(-16, 0); ctx.lineTo(0, -120); ctx.lineTo(16, 0); ctx.fill();
+      ctx.rotate(q.t * 4); ctx.fillStyle = '#3f6fb4'; ctx.fillRect(-42, -9, 26, 18); ctx.fillRect(16, -9, 26, 18); ctx.fillStyle = '#dfe6e4'; ctx.beginPath(); ctx.roundRect(-15, -15, 30, 30, 5); ctx.fill(); ctx.fillStyle = '#c4902f'; ctx.fillRect(-15, -3, 30, 7); ctx.restore();
+    }
+  }
+  if (!finale) for (let n = Math.floor((cam.x - 20) / LANE); n <= (cam.x + W + 20) / LANE; n++) {
+    const [x, y, land] = diamond(n); if (zoneAt(x) !== 7 || y > land - 6) continue;
+    ctx.fillStyle = gradient(y - 70, y, '#d8f0ff00', '#d8f0ff8c'); ctx.fillRect(x - 3, y - 70, 6, 70);
+    ctx.fillStyle = '#8fd0ff'; ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.lineTo(x - 12, y - 3); ctx.lineTo(x - 6, y - 11); ctx.lineTo(x + 6, y - 11); ctx.lineTo(x + 12, y - 3); ctx.fill();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(x, y + 16); ctx.lineTo(x - 5, y - 3); ctx.lineTo(x + 5, y - 3); ctx.fill();
+  }
+  if (prize) { const k = smooth(prize.t / 1.1); drawPart(prize.part, lerp(prize.x, middle(), k), lerp(prize.y, player.y, k) - Math.sin(k * Math.PI) * 90, .62 * (1 - k * .5)); }
+}
+function drawWeather(t) {            // over the whole screen
+  const { glow } = flareNow();
+  if (glow > 0) { ctx.fillStyle = `rgba(255,190,90,${.34 * glow})`; ctx.fillRect(0, 0, W, H); }
+  const s = hazardZone === 3 ? Math.max(stormNow(), .25 * smooth((hazardTime % STORM.every - STORM.from + .8) / .5) * (hazardTime % STORM.every < STORM.to ? 1 : 0)) : 0;
+  if (s <= 0) return;
+  ctx.fillStyle = `rgba(190,104,66,${.34 * s})`; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#ffd3a8'; ctx.lineCap = 'round';
+  for (let n = 0; n < 44; n++) {
+    const speed = 900 + hash(n, 95) * 900, x = W + 200 - ((hash(n, 96) * 3000 + trip.time * speed) % (W + 400)), y = hash(n, 97) * H, l = 50 + hash(n, 98) * 130;
+    ctx.globalAlpha = s * (.2 + .4 * hash(n, 99)); ctx.lineWidth = 2 + hash(n, 94) * 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y - 4); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+const heart = new Path2D('M0 9C-13 0-12-9-6-10-3-10-1-8 0-6 1-8 3-10 6-10 12-9 13 0 0 9Z');
+function drawHud() {
+  ctx.save(); ctx.translate(16, 16);
+  ctx.fillStyle = '#12232ed9'; ctx.beginPath(); ctx.roundRect(0, 0, 178, 92, 12); ctx.fill();
+  for (let n = 0; n < HEARTS; n++) {
+    ctx.save(); ctx.translate(94 + n * 29, 30); ctx.scale(1.12, 1.12);
+    if (n < trip.hearts) { ctx.fillStyle = '#ff6b57'; ctx.fill(heart); } else { ctx.strokeStyle = '#8aa3a8'; ctx.lineWidth = 1.8; ctx.stroke(heart); }
+    ctx.restore();
+  }
+  // The ship fills in as its parts are found
+  TRIALS.forEach(({ part }, i) => {
+    ctx.globalAlpha = trip.open[i] ? 1 : .2;
+    if (part === 7) drawFuel(66, 62, .36);
+    else { ctx.save(); ctx.translate(34, 84); ctx.scale(.44, .44); SHIP_PARTS[part][2](); ctx.restore(); }
+  });
+  ctx.globalAlpha = 1; ctx.fillStyle = '#fdf1e4'; ctx.font = '600 16px "Trebuchet MS","Segoe UI",sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(`${partsFound()}/8 parts`, 84, 70);
+  ctx.restore();
+}
+
 /* ---------- Drawing the character ---------- */
 const OWN_COLOR = '#f7fffb', SHADE = [18, 35, 46];
 let bodyColor = rgb(OWN_COLOR);      // blends towards the star's colour
@@ -1105,10 +1658,23 @@ if (SPRITE.src) {
   img.onerror = () => console.error('Sprite sheet not found: ' + SPRITE.src + '. Drawing the square instead.');
   img.src = SPRITE.src;
 }
+const JET = .32;                     // seconds the rocket burns after each jump
+function rocket(x, y, turn, width, length) {      // a nozzle with a flame, pointing down before it is turned
+  const flicker = calm ? 1 : 1 + .14 * Math.sin(performance.now() * .07 + x);
+  ctx.save(); ctx.translate(x, y); ctx.rotate(turn);
+  for (const [w, k, c] of [[1, 1, '#e8543c'], [.7, .72, '#f7a24f'], [.38, .45, '#fff3c9']]) {
+    const l = length * k * flicker; ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(-width * w, 3);
+    ctx.quadraticCurveTo(-width * w, l * .55, 0, l + 3); ctx.quadraticCurveTo(width * w, l * .55, width * w, 3); ctx.fill();
+  }
+  ctx.fillStyle = '#6f7f83'; ctx.beginPath(); ctx.moveTo(-width * .7, -7); ctx.lineTo(width * .7, -7); ctx.lineTo(width * 1.1, 5); ctx.lineTo(-width * 1.1, 5); ctx.fill();
+  ctx.restore();
+}
 function drawPlayer(x, y) {
   const w = MOVE.width, h = MOVE.height;
   ctx.save();
   ctx.translate(x + w / 2, y + h);              // origin at the feet
+  if (player.jet > 0) { const k = Math.sqrt(player.jet / JET); for (const side of [-1, 1]) rocket(side * 12, 2, 0, 7, 34 * k); }
+  if (player.boost > 0) rocket(-player.face * (w / 2 + 6), -h * .45, player.face * Math.PI / 2, 11, 30 + 32 * player.boost / MOVE.boostTime);
   if (sheet) {
     const a = SPRITE.animations[player.anim], n = Math.floor(player.animTime * a.fps);
     const f = a.start + (a.loop ? n % a.frames : Math.min(n, a.frames - 1));
@@ -1161,17 +1727,21 @@ function render(t, mix) {
     }
     drawGround(s.ground);
   }
+  if (mode === 'level') drawLevel(seen, t);
   for (const s of seen) for (const b of s.platforms) drawPlatform(b, t);
+  if (mode === 'level') drawThreats(seen, t);
   drawDrops(t);
   const x = lerp(player.px, player.x, mix), y = lerp(player.py, player.y, mix);
   const walking = !ship.piloted && !(crash && crash.aboard);
-  if (crash) drawCrash(); else drawShip(t, mix);
+  if (crash) drawCrash(); else if (mode === 'free' || finale === 2) drawShip(t, mix);
   if (walking) drawShadow(x + MOVE.width / 2, y + MOVE.height, 28);
   for (const d of dust) { ctx.globalAlpha = .75 * (1 - d.t / d.life); blob(d.x, d.y, d.r * (1 + d.t), d.r * (1 + d.t), d.color); }
   ctx.globalAlpha = 1;
-  if (walking) drawPlayer(x, y);
+  if (walking) { ctx.globalAlpha = safeFor > 0 ? .55 : 1; drawPlayer(x, y); ctx.globalAlpha = 1; }
   ctx.restore();
+  if (mode === 'level') drawWeather(t);
   if (veil > 0) { ctx.globalAlpha = veil; ctx.fillStyle = '#12232e'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  if (mode === 'level' && (screen === 'play' || screen === 'pause')) drawHud();
 }
 
 /* ---------- Main loop: fixed steps, so motion is the same on every screen ---------- */
@@ -1179,21 +1749,22 @@ const STEP = 1 / 120;
 let last = 0, owed = 0;
 function frame(now) {
   const dt = Math.min((now - last) / 1000, .1); last = now; owed += dt;
-  while (owed >= STEP) { update(STEP); owed -= STEP; }
-  engineSound(ship.firing); musicTick();
-  if (voice && (!keys.jump || ship.piloted)) releaseNote();      // the note lasts as long as the key is held
+  while (owed >= STEP) { if (screen === 'play') update(STEP); else if (screen !== 'pause') updateEffects(STEP); owed -= STEP; }
+  if (screen === 'won') celebrate(dt);
+  engineSound(screen !== 'play' ? 0 : ship.firing ? .5 : ship.holding ? .16 : 0);      // a soft hum while holding still musicTick();
+  if (voice && (!(keys.jump || keys.boost) || ship.piloted)) releaseNote();      // the note lasts as long as the key is held
   moveCamera(dt); render(now / 1000, owed / STEP);
   requestAnimationFrame(frame);
 }
 function start(saved) {
-  if (saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
-    player.safe = { x: saved.x, y: saved.y }; respawn();
-  }
-  resize(); canvas.focus();
+  resize(); toTitle();
+  if (saved && saved.mode === 'free' && saved.at && Number.isFinite(saved.at.x) && Number.isFinite(saved.at.y)) {
+    startFree(); player.safe = saved.at; respawn(); moveCamera(0, true);
+  } else if (saved && saved.mode === 'level') startLevel(saved.trip);
   requestAnimationFrame(now => { last = now; frame(now); });
 }
 const hot = window.claude?.hot;     // keeps the player's place when a hosted copy reloads
-hot?.snapshot?.(() => player.safe);
+hot?.snapshot?.(() => screen === 'play' || screen === 'pause' ? { mode, at: player.safe, trip } : null);
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 </script>
 </body>
